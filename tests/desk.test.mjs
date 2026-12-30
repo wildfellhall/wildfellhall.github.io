@@ -603,3 +603,88 @@ test('turning printed leaves retain the ink-compressed paper surface on both fac
   });
   assert.deepEqual(proof, {printed: true, blank: true}); await page.close();
 });
+
+async function checkPupitrePreview(info, scene) {
+  const picture = info.getByRole('img', { name: /Romantic desk in Pupitre/ });
+  await picture.waitFor();
+  const src = await picture.evaluate(async img => {
+    await img.decode();
+    return img.currentSrc;
+  });
+  assert.ok(new URL(src).pathname.includes(scene));
+  assert.equal(await info.locator('canvas').count(), 0);
+}
+
+test('the Pupitre globe opens one tab and shows the matching app screenshot on click, Enter or tap', async () => {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 850 }, hasTouch: true, reducedMotion: 'reduce' });
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
+  const url = 'https://pupitre-desk.vercel.app/';
+  await page.context().route(url, route => route.fulfill({ contentType: 'text/html', body: '<title>Pupitre</title>' }));
+  await page.goto(baseURL); await page.locator('#room.is-ready').waitFor({ timeout: startupTimeout }); await nextFrame(page);
+  const link = page.getByRole('link', { name: /Pupitre snow globe/ }), info = page.locator('#pupitre-info');
+  const globe = await link.boundingBox(), x = globe.x + globe.width / 2, y = globe.y + globe.height / 2;
+  assert.ok(x > 1000 && Math.abs(globe.width - 97) < 2, 'The globe stays small in the right corner');
+  await page.screenshot({ path: 'test-results/pupitre-desktop.png' });
+  await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x - 18, y); await page.mouse.up();
+  assert.equal(await info.isVisible(), false);
+  assert.equal(page.context().pages().length, 1);
+
+  async function open(activate, scene = 'romantic-desk') {
+    const [tab] = await Promise.all([page.waitForEvent('popup'), activate()]);
+    await tab.waitForURL(url);
+    assert.equal(page.context().pages().length, 2);
+    assert.equal(await tab.evaluate(() => window.opener === null), true);
+    await tab.close(); await page.bringToFront();
+    await checkPupitrePreview(info, scene);
+    assert.match(await info.innerText(), /six design collections/);
+    assert.equal(await info.locator('a').getAttribute('href'), url);
+    assert.ok(await info.evaluate(d => d.scrollWidth <= d.clientWidth && document.fonts.check('19px "Archive Pica"')));
+  }
+  await open(() => page.mouse.click(x, y));
+  await page.screenshot({ path: 'test-results/pupitre-info.png' });
+  await page.keyboard.press('Escape'); await info.waitFor({ state: 'hidden' });
+  await page.locator('#light-toggle').click();
+  await link.focus(); await open(() => page.keyboard.press('Enter'), 'winter-evening');
+  await info.screenshot({ path: 'test-results/pupitre-evening-info.png' });
+  await page.locator('#pupitre-close').click();
+  assert.equal(await link.evaluate(a => a === document.activeElement), true);
+
+  await page.locator('#light-toggle').click();
+  await page.setViewportSize({ width: 390, height: 844 }); await nextFrame(page);
+  const phone = await link.boundingBox();
+  assert.ok(Math.abs(phone.width - 55) < 2 && phone.x > 300 && phone.y > 0 && phone.x + phone.width < 390);
+  await page.screenshot({ path: 'test-results/pupitre-phone.png' });
+  await open(() => page.touchscreen.tap(phone.x + phone.width / 2, phone.y + phone.height * .84));
+  await page.screenshot({ path: 'test-results/pupitre-phone-info.png' });
+  await page.locator('#pupitre-close').tap();
+  await page.locator('[data-book-action="toggle"]').evaluate(button => button.click());
+  await page.locator('#book-read').tap();
+  await page.locator('#room[data-book-reading="true"]').waitFor();
+  assert.equal(await link.isVisible(), false);
+  assert.deepEqual(errors, []); await page.close();
+});
+
+test('the still Pupitre globe and its description work without WebGL', async () => {
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true });
+  await page.addInitScript(() => {
+    const getContext = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (type, ...args) {
+      return type.startsWith('webgl') ? null : getContext.call(this, type, ...args);
+    };
+  });
+  const url = 'https://pupitre-desk.vercel.app/';
+  await page.context().route(url, route => route.fulfill({ body: 'Pupitre' }));
+  await page.goto(baseURL); await page.locator('#room.is-fallback').waitFor();
+  const link = page.locator('#pupitre-globe');
+  assert.ok(Math.abs((await link.boundingBox()).width - 55) < 2, 'The fallback matches the physical globe');
+  assert.match(await link.evaluate(a => getComputedStyle(a, '::before').backgroundImage), /pupitre-desk\.webp/);
+  const [tab] = await Promise.all([page.waitForEvent('popup'), link.tap()]);
+  await tab.waitForURL(url); await tab.close();
+  assert.equal(await page.getByRole('dialog', { name: 'Pupitre' }).isVisible(), true);
+  await checkPupitrePreview(page.locator('#pupitre-info'), 'romantic-desk');
+  await page.keyboard.press('Escape');
+  assert.equal(await link.isVisible(), true);
+  await page.close();
+});

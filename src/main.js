@@ -2,7 +2,6 @@ import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
-import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { createDesk, createEnvironment, createFloor, DESK } from './desk.js';
 import { createCarpet } from './ornaments.js';
 import { createDeskInteraction } from './desk-interaction.js';
@@ -10,6 +9,8 @@ import { createControlFrame } from './control-frame.js';
 import { createBook } from './book.js';
 import { createGazette, connectArchive } from './gazette.js';
 import { applyWoodCoordinates } from './wood-finish.js';
+import { createSnowGlobe } from './snow-globe.js';
+import { connectPupitre } from './pupitre.js';
 import { parseBookText } from './book-text.js';
 
 const room = document.querySelector('#room'), canvas = document.querySelector('#desk');
@@ -21,6 +22,7 @@ const bookText = fetch(`${import.meta.env.BASE_URL}book.txt`, { cache: 'no-cache
 const lightButton = document.querySelector('#light-toggle'), viewButton = document.querySelector('#view-toggle');
 const motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)'), finePointer = window.matchMedia('(pointer: fine)');
 let evening = false, close = false, engine;
+connectPupitre();
 lightButton.addEventListener('click', () => {
   evening = !evening;
   lightButton.setAttribute('aria-pressed', String(evening));
@@ -91,6 +93,11 @@ async function init() {
     console.warn('Using the still metal frame:', error);
     return null;
   });
+  await document.fonts.load('36px "Archive Pica"').catch(() => {});
+  const globe = createSnowGlobe(desk.surfaceMaterial);
+  // The fallback photograph has its own responsive, clickable globe layer.
+  globe.group.visible = !room.hasAttribute('data-capture-background');
+  desk.writingSurface.add(globe.group);
   // A room-size carpet keeps the elevated composition on the blush textile.
   carpet.scale.set(1.85, 1, 1.85); carpet.position.z = -3;
   const furniture = new THREE.Group(); furniture.add(createFloor(), carpet, desk.group);
@@ -111,13 +118,13 @@ async function init() {
   ao.updateGtaoMaterial({ radius: .48, thickness: 1, distanceExponent: 1.6, scale: 1.20, samples: 16 });
   ao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 5, samples: 16 });
   ao.blendIntensity = .80;
-  composer.addPass(ao); composer.addPass(new OutputPass());
+  composer.addPass(ao); composer.addPass(globe.output(camera, ao.depthTexture));
 
   let width = 0, height = 0, frame = 0, lastTime = 0;
   let graphicsAvailable = true;
   let currentLight = 0, currentDetail = 0, wasReading = false;
   const pointer = new THREE.Vector2(), currentPointer = new THREE.Vector2();
-  const interaction = createDeskInteraction({ canvas, room, camera, desk, book, gazette, status, invalidate, resetView: () => {
+  const interaction = createDeskInteraction({ canvas, room, camera, desk, book, gazette, globe, status, invalidate, resetView: () => {
     setDetail(false); pointer.set(0, 0); currentPointer.set(0, 0);
   } });
   const afternoon = new THREE.Color('#fff0d6'), dusk = new THREE.Color('#ffcb94');
@@ -154,7 +161,11 @@ async function init() {
     const aspect = width / height, viewHeight = Math.min(12.2, Math.max(11.6, 17.6 / aspect));
     camera.left = -viewHeight * aspect / 2; camera.right = -camera.left;
     camera.top = viewHeight / 2; camera.bottom = -camera.top;
-    if (!interaction.reading) { book.place(viewHeight * aspect, aspect <= .75); gazette?.place(viewHeight * aspect, aspect <= .75); }
+    if (!interaction.reading) {
+      const viewWidth = viewHeight * aspect, portrait = aspect <= .75;
+      book.place(viewWidth, portrait); gazette?.place(viewWidth, portrait);
+      if (globe.place(viewWidth, portrait, currentDetail)) renderer.shadowMap.needsUpdate = true;
+    }
     book.group.visible = interaction.readingPublication !== 'gazette';
     if (gazette) { gazette.group.visible = interaction.readingPublication !== 'book'; gazette.twine.visible = !interaction.reading; }
     furniture.visible = !interaction.reading; readingGround.visible = interaction.reading;
@@ -168,6 +179,7 @@ async function init() {
     camera.position.copy(target).addScaledVector(direction, 28);
     camera.lookAt(target); camera.updateProjectionMatrix(); camera.updateMatrixWorld();
     if (drawers.changed || pages.changed || newspaper?.changed) renderer.shadowMap.needsUpdate = true;
+    globe.update(currentLight, 0, interaction.reading);
     composer.render();
     controlFrame?.render(currentLight);
     interaction.projectButtons();

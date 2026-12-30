@@ -19,8 +19,8 @@
         </picture>
       </div>
       <h1 class="sr-only">Wildfell Hall</h1>
-      <canvas id="desk" aria-describedby="desk-help" aria-label="An elevated view of an antique ivory writing desk, with a loosely folded Wildfell Gazette and untied flax twine, a maroon leather-bound copy of The Tenant of Wildfell Hall, visible wood grain, carved drawers, porcelain and brass knobs, cabriole legs, a brass oval crest with embossed gold script, roses and leaves, and a light pink floral carpet"></canvas>
-      <p id="desk-help" class="sr-only">Scroll, pinch, or use the plus and minus keys to zoom. Drag or use the arrow keys to inspect the desk. Press Home or use Reset view to return to the starting view. Click or tap a drawer to open or close it, or Tab to its knob and press Enter or Space. Click the maroon book to open it. Double-click or double-tap the book for a full-screen reading view, or use the Read book full screen button. Click the right page to turn forward, or the left page to turn back. With the book open, the left and right arrow keys turn pages. Escape returns from reading view to the same page on the desk; otherwise it closes the book. Tab also reaches the book and page controls. Click the loosely folded newspaper to unfold the Wildfell Gazette on the desk. Its reading control opens a separate reading view. The calendar opens a date list; the Gazette arrows turn continuation sheets. Escape returns to the desk.</p>
+      <canvas id="desk" aria-describedby="desk-help" aria-label="An elevated view of an antique ivory writing desk, with a small glass snow globe containing a miniature study, a loosely folded Wildfell Gazette and untied flax twine, a maroon leather-bound copy of The Tenant of Wildfell Hall, visible wood grain, carved drawers, porcelain and brass knobs, cabriole legs, a brass oval crest with embossed gold script, roses and leaves, and a light pink floral carpet"></canvas>
+      <p id="desk-help" class="sr-only">Scroll, pinch, or use the plus and minus keys to zoom. Drag or use the arrow keys to inspect the desk. Press Home or use Reset view to return to the starting view. Click or tap a drawer to open or close it, or Tab to its knob and press Enter or Space. Click the maroon book to open it. Double-click or double-tap the book for a full-screen reading view, or use the Read book full screen button. Click the right page to turn forward, or the left page to turn back. With the book open, the left and right arrow keys turn pages. Escape returns from reading view to the same page on the desk; otherwise it closes the book. Tab also reaches the book and page controls. Click the loosely folded newspaper to unfold the Wildfell Gazette on the desk. Its reading control opens a separate reading view. The calendar opens a date list; the Gazette arrows turn continuation sheets. Escape returns to the desk. The glass snow globe opens Pupitre in a new tab and shows its description here.</p>
       <article id="book-transcript" class="sr-only" aria-label="Current book pages" hidden></article>
       <div id="book-controls" role="group" aria-label="The Tenant of Wildfell Hall, ornamented aged pages" aria-controls="book-transcript" hidden>
         <button class="book-hotspot" data-book-action="toggle" aria-label="Open The Tenant of Wildfell Hall" aria-expanded="false"></button>
@@ -43,6 +43,32 @@
           <ul id="gazette-dates"></ul>
           <p id="gazette-archive-error" role="alert"></p>
           <article id="gazette-fallback-text"></article>
+        </div>
+      </dialog>
+      <a id="pupitre-globe" href="https://pupitre-desk.vercel.app/" target="_blank" rel="noopener noreferrer"
+         aria-label="Pupitre snow globe — show details and visit Pupitre in a new tab" aria-haspopup="dialog" aria-controls="pupitre-info"></a>
+      <dialog id="pupitre-info" aria-labelledby="pupitre-title">
+        <button id="pupitre-close" aria-label="Close Pupitre details" autofocus>
+          <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" aria-hidden="true"><path d="m10 10 12 12M22 10 10 22M8 6l2 4-4-2m18-2-2 4 4-2M8 26l2-4-4 2m18 2-2-4 4 2"/></svg>
+        </button>
+        <div class="pupitre-insert">
+          <div class="pupitre-preview">
+            <img class="pupitre-day" src="./src/assets/pupitre/romantic-desk.webp" width="1280" height="800" loading="lazy"
+                 alt="The Romantic desk in Pupitre, with an ivory typewriter and an open book beneath an arched window.">
+            <img class="pupitre-evening" src="./src/assets/pupitre/winter-evening.webp" width="1280" height="800" loading="lazy"
+                 alt="The Romantic desk in Pupitre beside a glowing fireplace, with snow outside the window.">
+          </div>
+          <div class="pupitre-description">
+            <h2 id="pupitre-title">Pupitre</h2>
+            <svg class="pupitre-rule" viewBox="0 0 200 22" fill="none" stroke="currentColor" aria-hidden="true">
+              <path d="M0 11h65q10 0 16-6c8-8 16 1 8 4-5 2-6-4-2-4M62 11c18 0 21 15 36 0m102 0h-65q-10 0-16-6c-8-8-16 1-8 4 5 2 6-4 2-4m25 6c-18 0-21 15-36 0M100 3q8 8 0 16-8-8 0-16Z"/>
+            </svg>
+            <p>Pupitre is a 3D desk for writing, reading and planning. Choose from six design collections and arrange your study to suit you.</p>
+            <p>Annotate a novel, plan your week or set a focus timer and write to the sound of rain. Your drafts and desk layouts stay on your computer.</p>
+            <a id="pupitre-visit" href="https://pupitre-desk.vercel.app/" target="_blank" rel="noopener noreferrer">Visit Pupitre<span class="sr-only"> in a new tab</span>
+              <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" aria-hidden="true"><path d="M4 16 16 4M6 4h10v10"/></svg>
+            </a>
+          </div>
         </div>
       </dialog>
       <div id="drawer-controls" role="group" aria-label="Desk drawers" hidden>

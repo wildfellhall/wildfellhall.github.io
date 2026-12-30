@@ -3,8 +3,12 @@ import { connectArchive } from './gazette.js';
 
 // The camera stays square to the furniture. Inspection moves within its image
 // plane, so dragging and zooming cannot tip the desk relative to the carpet.
-export function createDeskInteraction({ canvas, room, camera, desk, book, gazette, status, invalidate, resetView }) {
+export function createDeskInteraction({ canvas, room, camera, desk, book, gazette, globe, status, invalidate, resetView }) {
   const zoomIn = document.querySelector('#zoom-in'), zoomOut = document.querySelector('#zoom-out');
+  const globeLink = document.querySelector('#pupitre-globe');
+  let focusedGlobe = false;
+  const globeTouch = new THREE.Vector2();
+  globeLink.addEventListener('focus', () => { focusedGlobe = true; invalidate(); });
   const drawerControls = document.querySelector('#drawer-controls');
   const buttons = [...drawerControls.querySelectorAll('button')];
   const names = ['left', 'centre', 'right'];
@@ -22,11 +26,13 @@ export function createDeskInteraction({ canvas, room, camera, desk, book, gazett
   let toolbarPublication = 'book';
   const bookButtons = [...bookControls.querySelectorAll('button')];
   const pan = new THREE.Vector2(), pointers = new Map(), raycaster = new THREE.Raycaster();
+  // The glass encloses the whole study, so no inner joinery needs picking.
+  raycaster.layers.enable(globe.glassLayer);
   const pickMeshes = [];
   desk.group.traverse(object => {
     // Relief follows the backing timber, whose simpler surfaces provide the
     // same picking area without testing every small carved leaf on each move.
-    if (object.isMesh && object.name !== 'ivory-relief') pickMeshes.push(object);
+    if (object.isMesh && object.name !== 'ivory-relief' && object.parent !== globe.study) pickMeshes.push(object);
   });
   book.group.traverse(object => { if (object.isMesh && object.userData.bookPick) pickMeshes.push(object); });
   gazette?.group.traverse(object => { if (object.isMesh && object.userData.gazettePick) pickMeshes.push(object); });
@@ -79,6 +85,7 @@ export function createDeskInteraction({ canvas, room, camera, desk, book, gazett
     bookControls.hidden = !enabled || (reading && reader !== 'book');
     gazetteButton.hidden = !enabled || !gazette || (reading && reader !== 'gazette');
     drawerControls.hidden = !enabled || reading;
+    globeLink.hidden = reading;
     bookRead.setAttribute('aria-pressed', String(reading));
     bookRead.setAttribute('aria-label', reading ? 'Return to desk' : activePublication === 'gazette' ? 'Read Gazette full screen' : 'Read book full screen');
     viewReset.setAttribute('aria-label', reading ? `Fit ${reader === 'gazette' ? 'Gazette' : 'book'} to screen` : 'Reset view');
@@ -120,7 +127,7 @@ export function createDeskInteraction({ canvas, room, camera, desk, book, gazett
       event.preventDefault(); event.stopPropagation(); leaveReading();
     }
   }, true);
-  function hitTarget(x, y) {
+  function hitTarget({ clientX: x, clientY: y, pointerType }) {
     const rect = size();
     raycaster.setFromCamera(new THREE.Vector2((x - rect.left) / rect.width * 2 - 1, 1 - (y - rect.top) / rect.height * 2), camera);
     const hit = raycaster.intersectObjects(pickMeshes.filter(mesh => {
@@ -129,10 +136,15 @@ export function createDeskInteraction({ canvas, room, camera, desk, book, gazett
     }), false)[0];
     // Respect occlusion: clicking the top above a closed drawer does nothing.
     for (let object = hit?.object; object; object = object.parent) {
+      if (object.userData.globePick) return 'pupitre';
       if (object.userData.gazettePick) return 'gazette:toggle';
       if (object.userData.bookAction) return `book:${object.userData.bookAction}`;
       if (object.userData.drawerIndex !== undefined) return `drawer:${object.userData.drawerIndex}`;
     }
+    // Allow a 44px tap even when the bowl is smaller on narrow phones.
+    // The raycast above gives any visible publication or drawer priority.
+    if (pointerType === 'touch' && !reading && globe.group.visible &&
+        Math.abs(x - rect.left - globeTouch.x) <= 22 && Math.abs(y - rect.top - globeTouch.y) <= 22) return 'pupitre';
     return null;
   }
   function activateBook(action) {
@@ -215,12 +227,12 @@ export function createDeskInteraction({ canvas, room, camera, desk, book, gazett
     // frame or a held finger can let the single-tap timer turn that page.
     if (doubleTap) clearTimeout(pendingTap);
     if (multi) clearTap();
-    gesture = { previous: midpoint(), start: midpoint(), moved: multi, doubleTap, startedAt: event.timeStamp, target: multi ? null : hitTarget(event.clientX, event.clientY) };
+    gesture = { previous: midpoint(), start: midpoint(), moved: multi, doubleTap, startedAt: event.timeStamp, target: multi ? null : hitTarget(event) };
   });
   canvas.addEventListener('pointermove', event => {
     if (!enabled) return;
     if (!pointers.has(event.pointerId)) {
-      const target = hitTarget(event.clientX, event.clientY);
+      const target = hitTarget(event);
       room.classList.toggle('is-drawer-hover', event.pointerType !== 'touch' && target !== null && target !== 'book:busy');
       return;
     }
@@ -244,7 +256,7 @@ export function createDeskInteraction({ canvas, room, camera, desk, book, gazett
     if (canvas.hasPointerCapture(event.pointerId)) canvas.releasePointerCapture(event.pointerId);
     if (pointers.size) gesture = { previous: midpoint(), start: midpoint(), moved: true, target: null };
     else { gesture = null; room.classList.remove('is-dragging'); }
-    if (click && target && hitTarget(event.clientX, event.clientY) === target) {
+    if (click && target && hitTarget(event) === target) {
       if (target.startsWith('book:')) {
         if (doubleTap) {
           clearTap(); enterReading();
@@ -257,13 +269,14 @@ export function createDeskInteraction({ canvas, room, camera, desk, book, gazett
         }
       }
       else if (target.startsWith('gazette:')) { if (!reading) activateGazette('toggle'); }
+      else if (target === 'pupitre') { clearTap(); globeLink.click(); }
       else toggleDrawer(Number(target.slice(7)));
     }
     if (cancelled) clearTap();
   }
   canvas.addEventListener('pointerup', event => release(event));
   canvas.addEventListener('dblclick', event => {
-    if (!enabled || !hitTarget(event.clientX, event.clientY)?.startsWith('book:')) return;
+    if (!enabled || !hitTarget(event)?.startsWith('book:')) return;
     event.preventDefault(); clearTap(); enterReading();
   });
   canvas.addEventListener('pointercancel', event => release(event, true));
@@ -331,6 +344,12 @@ export function createDeskInteraction({ canvas, room, camera, desk, book, gazett
       camera.up.set(0, 1, 0);
       camera.zoom = zoom * (1 + detail * .14); clampPan();
       const up = new THREE.Vector3(0, direction.z, -direction.y);
+      if (focusedGlobe) {
+        const relative = globe.anchor().sub(target), view = visible();
+        if (Math.abs(relative.x - pan.x) > view.x * .40) pan.x = relative.x;
+        if (Math.abs(relative.dot(up) - pan.y) > view.y * .36) pan.y = relative.dot(up);
+        focusedGlobe = false; clampPan();
+      }
       if (focusedDrawer !== null) {
         const relative = anchorFor(focusedDrawer).sub(target), view = visible();
         if (Math.abs(relative.x - pan.x) > view.x * .425) pan.x = relative.x;
@@ -368,6 +387,14 @@ export function createDeskInteraction({ canvas, room, camera, desk, book, gazett
         button.style.left = `${THREE.MathUtils.clamp((point.x + 1) * rect.width / 2, 26, rect.width - 26)}px`;
         button.style.top = `${THREE.MathUtils.clamp((1 - point.y) * rect.height / 2, 26, rect.height - 26)}px`;
       });
+      if (!reading) {
+        const point = globe.anchor().project(camera);
+        const diameter = 2 * globe.group.scale.x * rect.height / visible().y;
+        globeTouch.set((point.x + 1) * rect.width / 2, (1 - point.y) * rect.height / 2 + diameter * .095);
+        globeLink.style.setProperty('--globe-x', `${THREE.MathUtils.clamp(globeTouch.x, 0, rect.width)}px`);
+        globeLink.style.setProperty('--globe-y', `${globeTouch.y}px`);
+        globeLink.style.setProperty('--diameter', `${diameter}px`);
+      }
       const { motion } = book;
       if (motion.phase !== lastBookPhase || motion.page !== lastBookPage) {
         if (motion.phase === 'open') {
