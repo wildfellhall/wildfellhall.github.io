@@ -4,7 +4,7 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { createCarvings, createEmbossing } from './ornaments.js';
 import { desktopOutline, legProfile, sweptMolding, smoothPeriodicNormals } from './furniture-profiles.js';
 import { drawerTray } from './drawer-tray.js';
-import { continuousWood, applyWoodCoordinates } from './wood-finish.js';
+import { continuousWood, applyWoodCoordinates, ivoryMaps } from './wood-finish.js';
 
 export const DESK = Object.freeze({ width: 15.2, depth: 7.6, surfaceY: .203, floorY: -6.08 });
 
@@ -14,13 +14,12 @@ export async function createDesk(renderer) {
   writingSurface.name = 'writing-surface-objects'; group.add(writingSurface);
   const loader = new THREE.TextureLoader();
   const [[colorMap, bumpMap, roughnessMap], [drawerColor, drawerHeight, drawerRoughness]] = await Promise.all([
-    Promise.all(['ivory-color', 'ivory-height', 'ivory-roughness'].map(name => loader.loadAsync(`${import.meta.env.BASE_URL}materials/${name}.webp?v=relief-4`))),
+    ivoryMaps(),
     Promise.all(['color', 'height', 'roughness'].map(name => loader.loadAsync(`${import.meta.env.BASE_URL}materials/drawer-ivory-${name}.webp?v=relief-2`))),
   ]);
-  colorMap.colorSpace = THREE.SRGBColorSpace;
   drawerColor.colorSpace = THREE.SRGBColorSpace;
   for (const t of [colorMap, bumpMap, roughnessMap, drawerColor, drawerHeight, drawerRoughness]) t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
-  for (const t of [colorMap, bumpMap, roughnessMap, drawerColor, drawerHeight, drawerRoughness]) t.wrapS = t.wrapT = THREE.MirroredRepeatWrapping;
+  for (const t of [drawerColor, drawerHeight, drawerRoughness]) t.wrapS = t.wrapT = THREE.MirroredRepeatWrapping;
   const painted = (color, roughness, bumpScale) => continuousWood(new THREE.MeshStandardMaterial({ color, map: colorMap, roughnessMap, roughness, bumpMap, bumpScale }), 18);
   const paint = painted('#fffdf8', .87, .007);
   const edge = painted('#f1ebdf', .85, .004);

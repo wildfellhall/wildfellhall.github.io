@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { batch, box, group, mesh, paintedTexture } from './globe-workshop.js';
+import { casingWidth, createRoomDoor } from './room-door.js';
 import { createCasement } from './room-window.js';
 
 function wallpaper() {
@@ -91,6 +92,7 @@ function wallpaper() {
 const width = 24,
   depth = 20.2,
   height = 13.6;
+const sill = 3.37, windowScaleY = 0.9;
 
 function parquet() {
   const canvas = document.createElement('canvas');
@@ -168,20 +170,29 @@ function parquet() {
 }
 
 function panelledWall(wall, width, m, hasWindow) {
-  const paper = new THREE.PlaneGeometry(width, height, hasWindow ? 128 : 64, 48);
+  const hasDoor = wall.name === 'front';
+  const paper = new THREE.PlaneGeometry(width, height, hasWindow || hasDoor ? 128 : 64, 48);
   const shades = [],
     position = paper.attributes.position;
   for (let i = 0; i < position.count; i++) {
     const x = position.getX(i),
       y = position.getY(i) + height / 2;
     const corner = Math.exp(-(width / 2 - Math.abs(x)) * 0.85);
-    const bounce = Math.exp(-((x + 0.85) ** 2 + (y - 6) ** 2) / 21);
-    let shade = (hasWindow ? 0.83 + 0.36 * bounce : 0.8) - 0.24 * corner;
+    let shade = (hasWindow ? 0.83 : 0.8) - 0.24 * corner;
     if (hasWindow) {
-      const dx = Math.abs(x + 0.85);
-      const curtains = Math.exp(-(((dx - 2.92) / 0.64) ** 2 + ((y - 6) / 3.4) ** 6));
-      const pelmet = Math.exp(-(((y - 8.98) / 0.47) ** 2 + (dx / 3.41) ** 8));
-      shade -= 0.28 * curtains + 0.19 * pelmet;
+      // Keep the bounce and curtain shadows in the window's coordinates
+      // so they follow the taller arch while the sill rests on the rail.
+      const dx = Math.abs(x);
+      const localY = (y - sill) / windowScaleY;
+      const bounce = Math.exp(-(dx ** 2 + ((localY - 3.2) * windowScaleY) ** 2) / 21);
+      const curtains = Math.exp(-(((dx - 2.92) / 0.64) ** 2 + ((localY - 3.2) / 4.12) ** 6));
+      const pelmet = Math.exp(-(((localY - 6.8) / 0.57) ** 2 + (dx / 3.41) ** 8));
+      shade += 0.36 * bounce - 0.28 * curtains - 0.19 * pelmet;
+    } else if (hasDoor) {
+      // Diffuse occlusion where the projecting casing meets the wallpaper.
+      const dx = Math.max(0, Math.abs(x) - casingWidth / 2);
+      const dy = Math.max(0, y - 11.57);
+      shade -= 0.27 * Math.exp(-4.5 * Math.hypot(dx, dy));
     }
     shades.push(shade, shade, shade);
   }
@@ -189,6 +200,24 @@ function panelledWall(wall, width, m, hasWindow) {
   const uv = paper.attributes.uv;
   for (let i = 0; i < uv.count; i++) uv.setXY(i, (uv.getX(i) * width) / 4.4, (uv.getY(i) * height) / 4.4);
   mesh(wall, paper, m.paper, 0, height / 2, 0);
+  for (const [y, h, d, finish] of [
+    [height - 0.45, 0.13, 0.13, m.trim],
+    [height - 0.31, 0.2, 0.21, m.cream],
+    [height - 0.19, 0.045, 0.27, m.gold],
+    [height - 0.08, 0.18, 0.36, m.cream],
+  ])
+    box(wall, finish, width, h, d, 0, y, d / 2, Math.min(h * 0.42, 0.038));
+
+  // Terminate the chair rail and skirting at each jamb.
+  if (hasDoor) {
+    const span = (width - casingWidth) / 2;
+    for (const side of [-1, 1]) wainscot(group(wall, side * (width - span) / 2, 0, 0), span, m);
+  } else {
+    wainscot(wall, width, m);
+  }
+}
+
+function wainscot(wall, width, m) {
   // A recessed field between the stiles, followed by the built-up skirting
   // and the curved top of the chair rail. Heights are measured from the oak.
   box(wall, m.panel, width, 3.18, 0.07, 0, 1.59, 0.043);
@@ -201,10 +230,6 @@ function panelledWall(wall, width, m, hasWindow) {
     [3.08, 0.07, 0.22, m.trim],
     [3.15, 0.038, 0.25, m.gold],
     [3.22, 0.118, 0.31, m.cream],
-    [height - 0.45, 0.13, 0.13, m.trim],
-    [height - 0.31, 0.2, 0.21, m.cream],
-    [height - 0.19, 0.045, 0.27, m.gold],
-    [height - 0.08, 0.18, 0.36, m.cream],
   ])
     box(wall, finish, width, h, d, 0, y, d / 2, Math.min(h * 0.42, 0.038));
   const panels = Math.round(width / 2.43),
@@ -262,9 +287,12 @@ export async function createWritingRoom(floorY) {
       box(ceiling, plaster, 0.074, 0.1, depth - inset * 2, side * (width / 2 - inset), -0.014, 0, 0.035);
     }
   }
-  const casement = group(back, -0.85, 3.37, 0);
-  casement.scale.set(0.95, 0.825, 1);
-  const lightWindow = await createCasement(casement, m);
+  // The wall's local origin is on the centreline of the desk and plaque.
+  const casement = group(back, 0, sill, 0);
+  casement.scale.set(0.95, windowScaleY, 1);
+  const [lightWindow, door] = await Promise.all([createCasement(casement, m), createRoomDoor()]);
+  door.group.position.copy(front.position);
+  door.group.rotation.copy(front.rotation);
   // batch bakes each wall's placement into the combined geometry.
   for (const face of [back, front, left, right, ceiling]) {
     batch(face);
@@ -272,11 +300,13 @@ export async function createWritingRoom(floorY) {
     face.rotation.set(0, 0, 0);
     for (const part of face.children) part.castShadow = part.receiveShadow = false;
   }
+  // The door is already batched in its own wood-grain coordinates.
+  front.add(door.group);
   // Light through the window falls across the actual objects. The blurred
   // glazing bars break up the sunlight without a second set of shadow maps.
   const intensity = 270;
   const light = new THREE.SpotLight('#fff4da', intensity, 24, 0.41, 0.66, 2);
-  light.position.set(-0.85, 8.73, -9.9);
+  light.position.set(casement.position.x, sill + 6.5 * windowScaleY, -9.9);
   light.target.position.set(2.15, -floorY, -0.35);
   light.map = paintedTexture(256, 256, (c) => {
     c.fillStyle = '#000';
@@ -293,10 +323,11 @@ export async function createWritingRoom(floorY) {
   room.name = 'writing-room';
   return {
     group: room,
+    setEnvironment: door.setEnvironment,
     cutaway(eye) {
       ceiling.visible = eye.y < floorY + height - 0.1;
       back.visible = eye.z > -depth / 2 + 1.4;
-      front.visible = eye.z < depth / 2 - 0.4;
+      front.visible = eye.z < depth / 2 - 0.95;
       left.visible = eye.x > -width / 2 + 0.4;
       right.visible = eye.x < width / 2 - 0.4;
     },

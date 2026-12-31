@@ -42,9 +42,13 @@ export function createDeskInteraction({ canvas, room, camera, desk, book, gazett
   let lastBookPhase = 'closed', lastBookPage = 0;
   let reading = false, deskView = null, ownedFullscreen = false, pendingTap = 0, lastTap = null;
   const MAX_ZOOM = 2.8;
-  // The full desk is the starting composition. Pulling back reveals the
-  // room, with extra travel on phones. Readers stop at a fitted spread.
-  const minimumZoom = () => reading ? 1 : THREE.MathUtils.clamp(.39 * camera.aspect, .14, .44);
+  // Pull back to the same room dimensions from either lens angle.
+  // The readers stop at the fitted spread.
+  const minimumZoom = () => {
+    if (reading) return 1;
+    const frame = frameSize(camera).multiplyScalar(camera.zoom);
+    return THREE.MathUtils.clamp(Math.min(frame.x / 44, frame.y / 38), .14, .5);
+  };
   function updateZoomControls() {
     zoomIn.disabled = zoom >= MAX_ZOOM - .001;
     zoomOut.disabled = zoom <= minimumZoom() + .001;
@@ -385,8 +389,18 @@ export function createDeskInteraction({ canvas, room, camera, desk, book, gazett
         orbit.faceDrawers();
         orbit.apply(direction);
       }
-      const fitted = overviewHeight(camera, target, direction, height);
-      frameCamera(camera, THREE.MathUtils.lerp(fitted, height, detail), aspect);
+      // Only a manual orbit should widen the lens to reveal the window.
+      // Switching to the drawer preset already animates its own framing.
+      const fitted = orbit.custom ? overviewHeight(camera, target, direction, height) : height;
+      // On a short landscape screen the right knob can travel behind
+      // the controls. Keep the top edge fixed and make room below it as
+      // the drawer slides out, without disturbing a manual camera view.
+      const drawer = desk.drawers[2];
+      const extension = drawer.group.position.z / drawer.travel;
+      const clearance = !orbit.custom && aspect > 1 && zoom === 1
+        ? THREE.MathUtils.clamp((112 / canvas.clientHeight - .12) / .88, 0, .3) * extension * (1 - detail)
+        : 0;
+      frameCamera(camera, THREE.MathUtils.lerp(fitted, height, detail) / (1 - clearance), aspect);
       camera.up.set(0, 1, 0);
       zoom = Math.max(minimumZoom(), zoom);
       updateZoomControls();
@@ -409,7 +423,7 @@ export function createDeskInteraction({ canvas, room, camera, desk, book, gazett
       if (focusedBook !== null) { reveal(book.anchor(focusedBook), .425, .40); focusedBook = null; }
       // Shift the sensor so the point under a pinch or wheel stays fixed
       // at every depth, even where the desk meets the background.
-      camera.setViewOffset(view.x, view.y, pan.x, -pan.y, view.x, view.y);
+      camera.setViewOffset(view.x, view.y, pan.x, -pan.y + clearance * view.y / 2, view.x, view.y);
       room.classList.toggle('is-pannable', limits().lengthSq() > .01);
     },
     animateDrawers(delta, reducedMotion) {

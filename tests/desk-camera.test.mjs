@@ -39,6 +39,21 @@ test('the room view frames the desk, with the nearest leg clear of the controls'
   }
 });
 
+test('the opening view centres the level Wildfell Hall plaque and shows the rug in front of the desk', () => {
+  for (const aspect of [320 / 750, 390 / 844, 0.75, 1, 4 / 3, 1.44, 16 / 9, 21 / 9]) {
+    const { camera, view } = deskCamera(aspect, 0);
+    const project = (x, y, z) => new THREE.Vector3(x, y, z).project(camera);
+    const left = project(-1.65, 0.24, -2.35);
+    const right = project(1.65, 0.24, -2.35);
+    assert.ok(Math.abs(left.x + right.x) < 1e-6 && Math.abs(left.y - right.y) < 1e-6);
+    assert.ok(left.x > -1 && right.x < 1 && left.y > 0.35 && left.y < 0.8);
+    assert.ok(view.direction.y > 0.86, 'The face of the inscription should be seen from above');
+    const edge = project(0, -2.43, 3.36);
+    const rug = project(0, -5.99, 5.5);
+    assert.ok(rug.y < edge.y - 0.15 && rug.y > -0.98, 'A band of carpet is in frame below the apron');
+  }
+});
+
 test('projection keeps the picking area scaled to the glass during inspection', () => {
   for (const aspect of [390 / 844, 0.75, 0.8, 1, 1.44, 2.37])
     for (const detail of [0, 0.5, 1]) {

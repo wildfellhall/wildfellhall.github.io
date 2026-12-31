@@ -1,7 +1,6 @@
 import * as THREE from 'three';
 
-// Like Pupitre's perspective preset, the sightline is aimed just below the
-// writing surface. A longer lens keeps the nearest leg in proportion.
+// A long lens keeps the front and back edges of the desk in proportion.
 export function createDeskCamera() {
   const camera = new THREE.PerspectiveCamera(28, 1, 1, 100);
   camera.focus = 32;
@@ -11,19 +10,17 @@ export function createDeskCamera() {
 export function roomView(aspect, detail) {
   const landscape = THREE.MathUtils.smoothstep(aspect, 0.8, 1.4);
   const overview = 1 - detail;
-  const yaw = THREE.MathUtils.degToRad((-9 - 13 * landscape) * overview);
-  const pitch = THREE.MathUtils.degToRad(34 + (6 - 7 * landscape) * overview);
-  const direction = new THREE.Vector3().setFromSphericalCoords(1, Math.PI / 2 - pitch, yaw);
-  const target = new THREE.Vector3(
-    (0.65 * landscape - 0.2) * overview,
-    -2.55 + (0.91 - 0.27 * landscape) * overview,
-    detail * 1.05,
-  );
+  // Face the inscription squarely from above. Aiming a little forward
+  // keeps the patterned rug and the fully extended drawer knobs in view.
+  const pitch = THREE.MathUtils.degToRad(34 + (28 + 2 * landscape) * overview);
+  const direction = new THREE.Vector3(0, Math.sin(pitch), Math.cos(pitch));
+  const target = new THREE.Vector3(0, -2.55 + 0.9 * overview, 1.05 + 0.2 * overview);
+  const deskHeight = THREE.MathUtils.clamp(17.8 / aspect, 12.9, 17.55);
   // The closer view still needs room for the folded Gazette and book
   // on either side of the crest. Phones use the compact arrangement.
   const portrait = aspect <= 0.75;
   const closeHeight = THREE.MathUtils.clamp((portrait ? 7.45 : 15.8) / aspect, 12.7, 17.4);
-  const height = THREE.MathUtils.lerp(17.55 - 0.85 * landscape, closeHeight / 1.14, detail);
+  const height = THREE.MathUtils.lerp(deskHeight, closeHeight / 1.14, detail);
   return { target, direction, portrait, height, width: height * aspect };
 }
 
@@ -34,6 +31,9 @@ export function createDeskOrbit() {
   const angles = new THREE.Spherical();
   let custom = false;
   return {
+    get custom() {
+      return custom;
+    },
     rotate(horizontal, vertical) {
       angles.theta += horizontal;
       angles.phi = THREE.MathUtils.clamp(angles.phi + vertical, 0.04, 1.48);
@@ -62,6 +62,10 @@ for (const x of [-1, 1])
     bounds.push(new THREE.Vector3(x * 7.6, 0.2, z * 3.8), new THREE.Vector3(x * 7, -6, z * 3.3));
   }
 export function overviewHeight(camera, target, direction, height) {
+  // Ease back to the wider room framing as the view drops to window
+  // height. The opening view and the drawer inspection stay independent.
+  const overhead = THREE.MathUtils.smoothstep(direction.y, 0.54, 0.88);
+  height = THREE.MathUtils.lerp(18.9, height, overhead);
   const up = new THREE.Vector3(0, 1, 0).projectOnPlane(direction).normalize();
   const relative = new THREE.Vector3();
   for (const point of bounds) {

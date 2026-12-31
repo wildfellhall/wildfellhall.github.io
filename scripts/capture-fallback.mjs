@@ -46,7 +46,7 @@ try {
   });
   // Capture the compact tabletop at the 3:4 camera breakpoint. object-fit:
   // cover then crops the sides around the writing surface on narrower phones.
-  // Keep the entire window, feet and rug in frame on wide displays.
+  // The two landscape captures share the same scale and centred plaque.
   for (const [name, width, height, deviceScaleFactor] of [['desk-still', 1440, 1000, 1], ['desk-still-portrait', 630, 840, 2], ['desk-still-wide', 2560, 1080, 1]]) {
     if (globeOnly && name !== 'desk-still') continue;
     const options = { viewport: { width, height }, deviceScaleFactor: globeOnly ? 1.5 : deviceScaleFactor, reducedMotion: 'reduce' };

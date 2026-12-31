@@ -92,6 +92,7 @@ async function init() {
       return null;
     }),
   ]);
+  interior.setEnvironment(scene.environment);
   const controlFrame = await createControlFrame(document.querySelector('.desk-controls')).catch(error => {
     console.warn('Using the still metal frame:', error);
     return null;
@@ -193,6 +194,7 @@ async function init() {
     // Environment render targets lose their pixels with the context. Rebuild
     // the room reflections so the gilt and leather recover with the geometry.
     environment.dispose(); environment = createEnvironment(renderer, scene);
+    interior.setEnvironment(scene.environment);
     renderer.shadowMap.needsUpdate = true; room.classList.add('is-ready');
     interaction.setEnabled(true); document.querySelector('.desk-controls').hidden = false; invalidate();
     status.textContent = 'The writing room is ready.';

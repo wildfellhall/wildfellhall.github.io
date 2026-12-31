@@ -200,7 +200,7 @@ test('drawers open independently by clicking their geometry, retain their carvin
   await page.locator('#room.is-ready').waitFor({ timeout: startupTimeout });
   const drawers = page.locator('.drawer-hotspot');
   const left = await drawerPoint(page, 0), right = await drawerPoint(page, 2);
-  assert.ok(left.x < right.x && left.y > right.y + 90, 'The left drawer should be closer in the angled room view');
+  assert.ok(Math.abs(left.x + right.x - 1440) < 1 && Math.abs(left.y - right.y) < 1, 'The overhead view should face the drawers squarely');
   await page.mouse.click(720, 350);
   assert.deepEqual(await drawers.evaluateAll(buttons => buttons.map(button => button.getAttribute('aria-expanded'))), ['false', 'false', 'false'], 'The desktop must occlude the closed drawers');
   for (const index of [1, 0, 2]) {
@@ -209,7 +209,7 @@ test('drawers open independently by clicking their geometry, retain their carvin
     await nextFrame(page);
     assert.equal(await drawers.nth(index).getAttribute('aria-expanded'), 'true');
     const after = await drawerPoint(page, index);
-    assert.ok(after.x > before.x + 40 && after.y > before.y + 75, 'The knob must travel along the drawer runners in perspective');
+    assert.ok(after.y > before.y + 150 && Math.abs(after.x - 720) > Math.abs(before.x - 720), 'An extended drawer comes closer and moves down the screen');
   }
   await page.screenshot({ path: 'test-results/drawers-open.png' });
   const centre = await drawerPoint(page, 1);
@@ -227,6 +227,14 @@ test('drawers open independently by clicking their geometry, retain their carvin
   }
   await nextFrame(page);
   assert.deepEqual(await drawers.evaluateAll(buttons => buttons.map(button => button.getAttribute('aria-expanded'))), ['false', 'false', 'false']);
+  // In landscape on a phone the drawer is directly above the toolbar.
+  await page.setViewportSize({ width: 844, height: 390 });
+  await page.locator('#view-reset').click(); await nextFrame(page);
+  for (const expected of ['true', 'false']) {
+    const knob = await drawerPoint(page, 2);
+    await page.mouse.click(knob.x, knob.y); await nextFrame(page);
+    assert.equal(await drawers.nth(2).getAttribute('aria-expanded'), expected, 'The controls must leave the right knob clickable');
+  }
   await page.close();
 });
 
@@ -318,7 +326,7 @@ test('wheel, buttons and keyboard zoom are bounded and Reset view restores the c
   await nextFrame(page);
   const distant = await drawerPoint(page, 0);
   const distantSpan = (await drawerPoint(page, 2)).x - distant.x;
-  assert.ok(Math.abs(distantSpan / initialSpan - .44) < .001, 'Zoom scales the space between the two outer drawer knobs');
+  assert.ok(Math.abs(distantSpan / initialSpan - 12.9 / 38) < .001, 'Zoom scales the space between the two outer drawer knobs');
   assert.ok(await page.locator('#zoom-out').isDisabled());
   await page.keyboard.press('-'); await nextFrame(page);
   assert.deepEqual(await drawerPoint(page, 0), distant, 'The room view has a lower zoom limit');
@@ -485,7 +493,7 @@ test('browsers without WebGL show the matching still desk', async () => {
     return { width: image.naturalWidth, source: image.currentSrc };
   });
   assert.ok(still.width > 0);
-  assert.match(still.source, /desk-still-portrait\.webp\?v=casement-3$/);
+  assert.match(still.source, /desk-still-portrait\.webp\?v=overhead-2$/);
   assert.equal(await page.locator('.desk-controls').isVisible(), false);
   assert.equal(await page.locator('#drawer-controls').isVisible(), false);
   assert.equal(await page.locator('#book-controls').isVisible(), false);
@@ -495,7 +503,7 @@ test('browsers without WebGL show the matching still desk', async () => {
   await page.waitForFunction(() => document.querySelector('#desk-fallback img').currentSrc.includes('desk-still-wide.webp'));
   assert.match(await page.locator('#desk-fallback img').evaluate(async image => {
     await image.decode(); return image.currentSrc;
-  }), /desk-still-wide\.webp\?v=casement-3$/);
+  }), /desk-still-wide\.webp\?v=overhead-2$/);
   await page.screenshot({ path: 'test-results/fallback-wide.png' });
   await page.close();
 });
@@ -622,6 +630,79 @@ test('the Gazette date archive and readable sections work without WebGL', async 
   await page.close();
 });
 
+test('the window, curtains and daylight share the centre of the back wall', async () => {
+  const page = await browser.newPage();
+  try {
+    await page.route(baseURL, route => route.fulfill({ contentType: 'text/html', body: '<!doctype html>' }));
+    await page.goto(baseURL);
+    const centres = await page.evaluate(async () => {
+      const { createWritingRoom } = await import('/src/writing-room.js');
+      const { group } = await createWritingRoom(0);
+      const back = group.getObjectByName('back');
+      const centre = mesh => {
+        mesh.geometry.computeBoundingBox();
+        const { min, max } = mesh.geometry.boundingBox;
+        return (min.x + max.x) / 2;
+      };
+      return [
+        centre(back.children.find(part => part.material.vertexColors)),
+        centre(back.children.find(part => part.material.uniforms?.glass)),
+        centre(back.children.find(part => part.material.sheen > 0)),
+        group.children.find(part => part.isSpotLight).position.x,
+      ];
+    });
+    for (const x of centres) assert.ok(Math.abs(x) < 1e-5, 'The desk centreline is at x = 0');
+  } finally {
+    await page.close();
+  }
+});
+
+test('the carved door faces the window and the brass grip projects clear of the door and wall trim', async () => {
+  const page = await browser.newPage();
+  try {
+    await page.route(baseURL, route => route.fulfill({ contentType: 'text/html', body: '<!doctype html>' }));
+    await page.goto(baseURL);
+    const proof = await page.evaluate(async () => {
+      const THREE = await import('/node_modules/three/build/three.module.js');
+      const { createWritingRoom } = await import('/src/writing-room.js');
+      const room = await createWritingRoom(0);
+      const wall = room.group.getObjectByName('front');
+      const door = wall.getObjectByName('carved-ivory-door');
+      const knob = door.getObjectByName('chased-brass-doorknob-and-keyhole');
+      const glass = room.group.getObjectByName('back').children.find(part => part.material.uniforms?.glass);
+      room.group.updateMatrixWorld(true);
+      const centre = part => new THREE.Box3().setFromObject(part).getCenter(new THREE.Vector3());
+      const axis = door.getWorldDirection(new THREE.Vector3());
+      const anchor = knob.getWorldPosition(new THREE.Vector3());
+      const ray = new THREE.Raycaster(new THREE.Vector3(anchor.x, anchor.y, 0), axis.clone().negate());
+      const grip = ray.intersectObject(wall)[0];
+      // On the centreline the chair rail should stop at the casing on each side.
+      ray.ray.origin.set(0, 3.22, 0);
+      const leaf = ray.intersectObject(wall)[0].object;
+      const visibleFrom = z => {
+        room.cutaway({ x: 0, y: 10, z });
+        let visible = false;
+        room.group.traverseVisible(part => { if (part === knob) visible = true; });
+        return visible;
+      };
+      return {
+        aligned: Math.abs(centre(door).x - centre(glass).x) < 1e-4,
+        opposite: centre(glass).z < 0 && centre(door).z > 0 && axis.z < -.99,
+        timber: leaf.parent === door && !!leaf.geometry.attributes.woodPosition,
+        brass: grip.object.parent === knob && grip.object.material.metalness > .9,
+        projection: anchor.z - grip.point.z,
+        visible: [visibleFrom(24), visibleFrom(-24), visibleFrom(24)],
+      };
+    });
+    assert.ok(proof.aligned && proof.opposite);
+    assert.ok(proof.timber && proof.brass);
+    assert.ok(proof.projection > .5, 'The turned knob must stand clear of its backplate');
+    assert.deepEqual(proof.visible, [false, true, false]);
+  } finally {
+    await page.close();
+  }
+});
+
 test('Gazette printed outside and inside faces stay distinct through opening, reading and refolding', async () => {
   const page = await browser.newPage();
   await page.route(baseURL, route => route.fulfill({contentType: 'text/html', body: '<!doctype html><title>Gazette face proof</title>'}));
@@ -704,7 +785,7 @@ test('the Pupitre globe opens one tab and shows the matching app screenshot on c
   await page.goto(baseURL); await page.locator('#room.is-ready').waitFor({ timeout: startupTimeout }); await nextFrame(page);
   const link = page.getByRole('link', { name: /Pupitre snow globe/ }), info = page.locator('#pupitre-info');
   const globe = await link.boundingBox(), x = globe.x + globe.width / 2, y = globe.y + globe.height / 2;
-  assert.ok(x > 900 && Math.abs(globe.width - 73) < 2, 'The globe stays small in the right corner');
+  assert.ok(x > 900 && Math.abs(globe.width - 97) < 2, 'The globe stays small in the right corner');
   await page.screenshot({ path: 'test-results/pupitre-desktop.png' });
   await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x - 18, y); await page.mouse.up();
   assert.equal(await info.isVisible(), false);
@@ -739,7 +820,7 @@ test('the Pupitre globe opens one tab and shows the matching app screenshot on c
   await page.locator('#view-reset').click();
   await page.setViewportSize({ width: 390, height: 844 }); await nextFrame(page);
   const phone = await link.boundingBox();
-  assert.ok(Math.abs(phone.width - 50) < 2 && phone.x > 300 && phone.y > 0 && phone.x + phone.width < 390);
+  assert.ok(Math.abs(phone.width - 52) < 2 && phone.x > 300 && phone.y > 0 && phone.x + phone.width < 390);
   await page.screenshot({ path: 'test-results/pupitre-phone.png' });
   await open(() => page.touchscreen.tap(phone.x + phone.width / 2, phone.y + phone.height * .84));
   await page.screenshot({ path: 'test-results/pupitre-phone-info.png' });
@@ -763,7 +844,7 @@ test('the still Pupitre globe and its description work without WebGL', async () 
   await page.context().route(url, route => route.fulfill({ body: 'Pupitre' }));
   await page.goto(baseURL); await page.locator('#room.is-fallback').waitFor();
   const link = page.locator('#pupitre-globe');
-  assert.ok(Math.abs((await link.boundingBox()).width - 50) < 2, 'The fallback matches the physical globe');
+  assert.ok(Math.abs((await link.boundingBox()).width - 52) < 2, 'The fallback matches the physical globe');
   assert.match(await link.evaluate(a => getComputedStyle(a, '::before').backgroundImage), /pupitre-desk\.webp/);
   const [tab] = await Promise.all([page.waitForEvent('popup'), link.tap()]);
   await tab.waitForURL(url); await tab.close();

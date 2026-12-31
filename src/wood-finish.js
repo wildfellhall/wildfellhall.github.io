@@ -1,5 +1,21 @@
 import * as THREE from 'three';
 
+// The painted desk and door share the same set of grain, pore and gloss
+// textures, including the GPU allocation for the high-resolution height map.
+let ivory;
+export function ivoryMaps() {
+  if (!ivory) {
+    const loader = new THREE.TextureLoader();
+    ivory = Promise.all(['ivory-color', 'ivory-height', 'ivory-roughness'].map(async (name) => {
+      const map = await loader.loadAsync(`${import.meta.env.BASE_URL}materials/${name}.webp?v=relief-4`);
+      map.wrapS = map.wrapT = THREE.MirroredRepeatWrapping;
+      if (name === 'ivory-color') map.colorSpace = THREE.SRGBColorSpace;
+      return map;
+    }));
+  }
+  return ivory;
+}
+
 // Blend three spatial projections through rounded corners. The grain belongs
 // to the timber, not to separate UV islands on each bevel, leaf or wall.
 export function continuousWood(material, scale = 6.4) {
