@@ -383,6 +383,8 @@ export function createDeskInteraction({ canvas, room, camera, desk, book, gazett
         const up = new THREE.Vector3(0, 0, -1).applyQuaternion(object.group.quaternion);
         const right = new THREE.Vector3(1, 0, 0).applyQuaternion(object.group.quaternion);
         camera.up.copy(up); target.copy(object.group.position);
+        // Include the tail of the bookmark below the book in the fitted spread.
+        target.addScaledVector(up, -(object.centreOffset ?? 0));
         if (focusedBook !== null && reader === 'book') {
           const relative = book.anchor(focusedBook).sub(target), view = visible();
           if (Math.abs(relative.dot(right) - pan.x) > view.x * .40) pan.x = relative.dot(right);

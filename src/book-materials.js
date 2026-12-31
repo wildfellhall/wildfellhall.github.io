@@ -27,6 +27,24 @@ function texture(bytes, size, colour = false) {
   return map;
 }
 
+function pinkSatin() {
+  // Long silk floats catch the light along the ribbon. A denser weave
+  // leaves a narrow, paler selvedge just inside each edge.
+  const size = 128, pixels = new Uint8Array(size * size * 4);
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+    const edge = Math.min(x, size - 1 - x);
+    const thread = (2 * x + y) % 5 === 0 ? -.073 : .018;
+    const tone = .96 + thread + .1 * (hash(x, 0) - .5) + .052 * (hash(x, y) - .5);
+    const trim = edge < 2 ? -.21 : edge < 7 ? .27 : edge < 9 ? -.11 : 0;
+    pixels.set([Math.min(255, 239 * tone + 60 * trim), 121 * tone + 200 * trim,
+      153 * tone + 163 * trim, 255], 4 * (y * size + x));
+  }
+  const silk = texture(pixels, size, true);
+  silk.wrapT = THREE.RepeatWrapping; silk.repeat.y = 3;
+  return new THREE.MeshPhysicalMaterial({ map: silk, roughness: .46, sheen: .68,
+    sheenColor: new THREE.Color('#ffc1d2'), sheenRoughness: .48, bumpMap: silk, bumpScale: .00025 });
+}
+
 export function createBookMaterials() {
   const size = 1024, colour = new Uint8Array(size * size * 4);
   const height = new Uint8Array(colour.length), roughness = new Uint8Array(colour.length);
@@ -82,5 +100,5 @@ export function createBookMaterials() {
     const height = 145 - line * 24 + fibre; edgeHeights.set([height, height, height, 255], i);
   }
   const edges = new THREE.MeshStandardMaterial({ map: texture(edgePixels, edgeSize, true), bumpMap: texture(edgeHeights, edgeSize), bumpScale: .00045, roughness: .97 });
-  return { leather, gold, paper, edges };
+  return { leather, gold, paper, edges, ribbon: pinkSatin() };
 }

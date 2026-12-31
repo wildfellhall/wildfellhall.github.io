@@ -1,12 +1,39 @@
 import * as THREE from 'three';
-import { PAGE_BASE, SHEET_STEP } from './book-geometry.js';
+import { PAGE_BASE, PAGE_DEPTH, SHEET_STEP } from './book-geometry.js';
 import { LEAF_COUNT } from './book-motion.js';
 
 export const COVER_WIDTH = 2.48, COVER_DEPTH = 3.50, COVER_THICKNESS = .075;
+export const BOOKMARK_OVERHANG = .40;
 export const CLOSED_HINGE = PAGE_BASE + LEAF_COUNT * SHEET_STEP + COVER_THICKNESS / 2 + .0015;
 export const OPEN_HINGE = .040, JOINT = .06;
 export const BAND_POSITIONS = [-1.28, -.67, 0, .67, 1.28];
 const SECTIONS = 48, LENGTH_SEGMENTS = 160;
+
+// The ribbon slips out under the last leaf, rounds the lower edge of the
+// back board and settles on the desk. Build both faces and the cut edges.
+export function createBookmarkGeometry() {
+  const ribbon = new THREE.BoxGeometry(1, 1, 1, 24, 1, 36);
+  const { position, uv } = ribbon.attributes;
+  const start = PAGE_DEPTH / 2 - .055, end = COVER_DEPTH / 2 + BOOKMARK_OVERHANG;
+  for (let i = 0; i < position.count; i++) {
+    const s = 2 * position.getX(i), t = position.getZ(i) + .5;
+    // Only the last part of the weave is cut into a shallow swallowtail.
+    const notch = .088 * (1 - Math.abs(s)) * THREE.MathUtils.smoothstep(t, .64, 1);
+    const z = THREE.MathUtils.lerp(start, end, t) - notch;
+    const d = z - COVER_DEPTH / 2;
+    const bend = THREE.MathUtils.smoothstep(d, 0, .213);
+    const x = 1.61 + .102 * s - .10 * THREE.MathUtils.smoothstep(d, -.056, .46);
+    const flat = COVER_THICKNESS / 2 + .005;
+    const drop = THREE.MathUtils.lerp(flat, .004 - OPEN_HINGE, bend);
+    const roll = .013 * Math.sin(14 * d + .95 * s) ** 2 + .008 * (1 - s * s);
+    const lip = .01 * (s + 1) * THREE.MathUtils.smoothstep(d, .29, BOOKMARK_OVERHANG);
+    const y = drop + bend * roll + lip + position.getY(i) * .005;
+    position.setXYZ(i, x, y, z);
+    uv.setXY(i, s * .5 + .5, (z - start) / (end - start));
+  }
+  ribbon.computeVertexNormals();
+  return ribbon;
+}
 
 // A leather wrap joins the outside faces of both boards with matching
 // tangents. The wrap unfolds with the front board instead of being squashed.

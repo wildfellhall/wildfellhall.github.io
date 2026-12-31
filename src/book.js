@@ -8,7 +8,9 @@ import { pageFaces } from './book-text.js';
 import { BookMotion, LEAF_COUNT } from './book-motion.js';
 import { PAGE_WIDTH, PAGE_DEPTH, PAGE_BASE, SHEET_STEP, createLeafGeometry, bendLeaf, createPageBlock, sizePageBlock, sewnHeight, paperProfile } from './book-geometry.js';
 
-import { COVER_WIDTH, COVER_DEPTH, COVER_THICKNESS, CLOSED_HINGE, OPEN_HINGE, JOINT, BAND_POSITIONS, createSpineGeometry, updateSpineGeometry, createSpineFillet, updateSpineFillet } from './book-binding.js';
+import { COVER_WIDTH, COVER_DEPTH, COVER_THICKNESS, CLOSED_HINGE, OPEN_HINGE, JOINT, BAND_POSITIONS,
+  BOOKMARK_OVERHANG, createBookmarkGeometry, createSpineGeometry, updateSpineGeometry,
+  createSpineFillet, updateSpineFillet } from './book-binding.js';
 
 export async function createBook(surfaceY, source = '', maxTextureSize = 4096) {
   const materials = createBookMaterials(), printing = await createBookPages(materials.paper, source, maxTextureSize);
@@ -34,6 +36,7 @@ export async function createBook(surfaceY, source = '', maxTextureSize = 4096) {
   }
   const back = new THREE.Group(); back.position.y = OPEN_HINGE; group.add(back);
   board(back, 'leather-back-board', 'next');
+  mesh(createBookmarkGeometry(), materials.ribbon, back, 'pink-satin-bookmark', 'next');
   const front = new THREE.Group(); group.add(front);
   board(front, 'hinged-leather-front-board', 'toggle');
   for (const [parent, sign] of [[front, -1], [back, 1]]) {
@@ -176,7 +179,8 @@ export async function createBook(surfaceY, source = '', maxTextureSize = 4096) {
   updateGeometry();
   return {
     group, motion, pages: printing.pages,
-    width: (COVER_WIDTH + JOINT) * 2 * group.scale.x, depth: COVER_DEPTH * group.scale.z,
+    width: (COVER_WIDTH + JOINT) * 2 * group.scale.x, depth: (COVER_DEPTH + BOOKMARK_OVERHANG) * group.scale.z,
+    centreOffset: BOOKMARK_OVERHANG * group.scale.z / 2,
     place(viewWidth, portrait) {
       // Keep the corner object within the cropped writing surface on phones.
       group.position.x = portrait ? .15 : Math.min(4.25, Math.max(.15, viewWidth / 2 - COVER_WIDTH * group.scale.x - .35));

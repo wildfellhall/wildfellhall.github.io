@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { BookMotion, LEAF_COUNT } from '../src/book-motion.js';
 import { createLeafGeometry, bendLeaf, PAGE_WIDTH, PAGE_BASE, SHEET_STEP, createPageBlock, sizePageBlock, sewnHeight, paperProfile } from '../src/book-geometry.js';
-import { createSpineGeometry, updateSpineGeometry, spineSection, COVER_THICKNESS, CLOSED_HINGE, OPEN_HINGE, JOINT } from '../src/book-binding.js';
+import { createSpineGeometry, updateSpineGeometry, spineSection, createBookmarkGeometry, BOOKMARK_OVERHANG,
+  COVER_DEPTH, COVER_THICKNESS, CLOSED_HINGE, OPEN_HINGE, JOINT } from '../src/book-binding.js';
 
 test('the book traverses every blank leaf in both directions without exceeding either end', () => {
   const book = new BookMotion();
@@ -90,6 +91,24 @@ test('resting leaves match the curved stack exactly and cut edges do not tilt th
     assert.ok(profile[0].y <= profile.at(-1).y);
   }
   leaf.dispose(); stack.dispose();
+});
+
+test('the bookmark clears the back board and rests above the desk with a notched tip', () => {
+  const ribbon = createBookmarkGeometry(), p = ribbon.attributes.position;
+  assertClosed(ribbon);
+  assert.ok(ribbon.attributes.normal.array.every(Number.isFinite));
+  const end = COVER_DEPTH / 2 + BOOKMARK_OVERHANG;
+  const tips = new Set();
+  let middle = 0;
+  for (let i = 0; i < p.count; i++) {
+    assert.ok(p.getY(i) + OPEN_HINGE > 0);
+    if (p.getZ(i) <= COVER_DEPTH / 2) assert.ok(p.getY(i) > COVER_THICKNESS / 2);
+    if (Math.abs(p.getZ(i) - end) < 1e-6) tips.add(p.getX(i));
+    if (ribbon.attributes.uv.getX(i) === .5) middle = Math.max(middle, p.getZ(i));
+  }
+  assert.equal(tips.size, 2);
+  assert.ok(middle > COVER_DEPTH / 2 && middle < end - .06);
+  ribbon.dispose();
 });
 
 test('the leather spine stays closed and follows both moving cover attachments', () => {
