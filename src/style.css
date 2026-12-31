@@ -76,11 +76,11 @@ button:focus-visible { outline: 2px solid #947039; outline-offset: 5px; border-r
 #gazette-fallback-text h3 { margin-top: 2em; font-size: 19px; }
 @media (max-width: 670px) { #gazette-tools { bottom: max(107px, calc(env(safe-area-inset-bottom) + 93px)); left: 22px; } }
 
-/* The fallback is a transparent still of the same model, positioned separately
-   so that object-fit cropping never takes the link off the side of a phone. */
+/* Position transparent renders of both projects separately from the tabletop
+   so that object-fit cropping never takes a link off the side of a phone. */
 #room { container-type: size; }
-#pupitre-globe {
-  /* Match the projected sphere in each capture, including object-fit cropping. */
+:is(#pupitre-globe, #quote-garden-vase) {
+  /* Match the camera scale of the active still, including object-fit cropping. */
   --photo-height: max(100cqh, 69.4444cqw);
   --size: calc(var(--photo-height) * .114);
   position: absolute; z-index: 2; width: var(--size); aspect-ratio: 5 / 6;
@@ -89,88 +89,111 @@ button:focus-visible { outline: 2px solid #947039; outline-offset: 5px; border-r
   transform: translate(-50%, -50%); border-radius: 50% 50% 39% 39%;
   -webkit-tap-highlight-color: transparent;
 }
-#room:not(.is-ready) #pupitre-globe::after {
+#quote-garden-vase {
+  --size: calc(var(--photo-height) * .1896);
+  aspect-ratio: 1; border-radius: 50%;
+  left: max(calc(var(--size) * .62), calc(50% - var(--photo-height) * .5407));
+  top: calc(50% - var(--photo-height) * .0354);
+}
+#room:not(.is-ready) :is(#pupitre-globe, #quote-garden-vase)::after {
   content: ''; position: absolute; width: 44px; height: 44px;
   left: 50%; top: 50%; transform: translate(-50%, -50%);
 }
-#room:not(.is-ready) #pupitre-globe::before {
+#room:not(.is-ready) :is(#pupitre-globe, #quote-garden-vase)::before {
   /* Extra room for the shadow beyond the clickable silhouette. */
   content: ''; position: absolute; left: -25%; top: -25%; width: 200%; height: 150%;
-  pointer-events: none; background: url('/materials/pupitre-desk.webp?v=overhead-2') center / 100% 100% no-repeat;
+  pointer-events: none; background: center / 100% 100% no-repeat;
+}
+#room:not(.is-ready) #pupitre-globe::before { background-image: url('/materials/pupitre-desk.webp?v=garden-1'); }
+#room:not(.is-ready) #quote-garden-vase::before {
+  width: 235%; background-image: url('/materials/quote-garden-vase.webp');
 }
 @media (min-aspect-ratio: 3/2) {
-  #pupitre-globe { --photo-height: max(100cqh, 42.1875cqw); }
+  :is(#pupitre-globe, #quote-garden-vase) { --photo-height: max(100cqh, 42.1875cqw); }
 }
 @media (max-aspect-ratio: 6/7) {
+  :is(#pupitre-globe, #quote-garden-vase) { --photo-height: max(100cqh, 133.3333cqw); }
+  #quote-garden-vase {
+    --size: min(calc(var(--photo-height) * .0966), 21cqw);
+    left: max(calc(var(--size) * .665), calc(50% - var(--photo-height) * .197));
+    top: calc(50% - var(--photo-height) * .2995);
+  }
+  #room:not(.is-ready) #quote-garden-vase::before { background-image: url('/materials/quote-garden-vase-portrait.webp'); }
   #pupitre-globe {
-    --photo-height: max(100cqh, 133.3333cqw);
     --size: min(calc(var(--photo-height) * .0617), 14cqw);
     left: min(calc(100% - var(--size) * .70), calc(50% + var(--photo-height) * .1927));
     top: calc(50% - var(--photo-height) * .2706);
   }
 }
-.is-ready #pupitre-globe {
-  pointer-events: none; width: var(--diameter); left: var(--globe-x); top: var(--globe-y);
+.is-ready :is(#pupitre-globe, #quote-garden-vase) {
+  pointer-events: none; width: var(--diameter); left: var(--project-x); top: var(--project-y);
 }
-#pupitre-globe:focus-visible { outline: 2px solid #815928; outline-offset: 3px; }
-#pupitre-info {
+:is(#pupitre-globe, #quote-garden-vase):focus-visible { outline: 2px solid #815928; outline-offset: 3px; }
+.project-info {
   color: #493325; font: 19px/1.37 'Archive Pica', Georgia, serif;
   width: min(772px, calc(100% - 12px)); max-width: none; max-height: none;
   height: min(496px, calc(100dvh - 10px)); border: 0; padding: 55px 68px 52px 54px;
   overflow: hidden; background: url('/materials/archive-frame-day.webp') center / 100% 100% no-repeat;
   filter: drop-shadow(0 15px 28px #2c150e5c);
 }
-#pupitre-info::backdrop { background: #2a1b1559; backdrop-filter: blur(3px); }
-.is-evening #pupitre-info { background-image: url('/materials/archive-frame-evening.webp'); color: #382011; }
-#pupitre-close {
+.project-info::backdrop { background: #2a1b1559; backdrop-filter: blur(3px); }
+.is-evening .project-info { background-image: url('/materials/archive-frame-evening.webp'); color: #382011; }
+.project-close {
   position: absolute; top: 27px; right: 39px; width: 44px; height: 44px; padding: 9px;
   border: 0; background: transparent; color: #70512b; cursor: pointer;
 }
-#pupitre-close svg { width: 26px; height: 26px; stroke-width: 1.2; stroke-linecap: round; }
-.pupitre-insert {
+.project-close svg { width: 26px; height: 26px; stroke-width: 1.2; stroke-linecap: round; }
+.project-insert {
   display: flex; align-items: safe center; gap: 30px; height: 100%;
   overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #a78e64 transparent;
 }
-/* Pupitre's Romantic desk and Winter evening demonstration screenshots. */
-.pupitre-preview {
+/* Screenshots from the projects beside their descriptions. */
+.project-preview {
   flex: none; width: 48%; padding: 7px; border: 1px solid #a4824f;
   background: #fff8e6; box-shadow: 0 3px 7px #49260930, inset 0 0 0 2px #f1dfbe, inset 0 0 0 3px #b69863;
 }
-.pupitre-preview img {
+.project-preview img {
   display: block; width: 100%; height: auto; aspect-ratio: 1.12;
   object-fit: cover; border: 1px solid #80613b;
 }
-.is-evening .pupitre-preview { background: #e8cda1; box-shadow: 0 3px 7px #49260952, inset 0 0 0 2px #ddbf87, inset 0 0 0 3px #916b3d; }
-#room:not(.is-evening) .pupitre-evening, .is-evening .pupitre-day { display: none; }
-.pupitre-description { text-align: center; }
-#pupitre-title { margin: 0; color: #6f2f32; font-size: 52px; font-weight: normal; line-height: 1.06; }
-.pupitre-rule { width: 165px; display: block; margin: 6px auto 18px; color: #966634; }
-.pupitre-description p { margin: 0 auto 12px; text-wrap: pretty; }
-#pupitre-visit {
+.is-evening .project-preview { background: #e8cda1; box-shadow: 0 3px 7px #49260952, inset 0 0 0 2px #ddbf87, inset 0 0 0 3px #916b3d; }
+#room:not(.is-evening) .project-evening, .is-evening .project-day { display: none; }
+.project-description { text-align: center; }
+.project-description h2 { margin: 0; color: #6f2f32; font-size: 52px; font-weight: normal; line-height: 1.06; }
+.project-rule { width: 165px; display: block; margin: 6px auto 18px; color: #966634; }
+.project-description p { margin: 0 auto 12px; text-wrap: pretty; }
+.project-visit {
   display: inline-flex; align-items: center; gap: 7px; min-height: 44px;
   text-underline-offset: 4px; text-decoration-thickness: 1px; color: #692e2f;
 }
-#pupitre-visit svg { width: 15px; height: 15px; stroke-width: 1.6; }
-#pupitre-info :focus-visible { outline: 2px solid #80571f; outline-offset: -1px; border-radius: 3px; }
+.project-visit svg { width: 15px; height: 15px; stroke-width: 1.6; }
+.project-info :focus-visible { outline: 2px solid #80571f; outline-offset: -1px; border-radius: 3px; }
 @media (min-width: 686px) and (max-width: 740px) {
-  .pupitre-insert { gap: 23px; }
-  #pupitre-info { font-size: 18px; }
+  .project-insert { gap: 23px; }
+  .project-info { font-size: 18px; }
 }
 @media (max-width: 685px) {
-  #pupitre-info {
+  .project-info {
     width: min(445px, calc(100% - 6px)); height: min(710px, calc(100dvh - 8px));
     padding: min(82px, 13dvh) 39px min(51px, 8dvh); font-size: 18px;
     background-image: url('/materials/archive-frame-mobile-day.webp');
   }
-  .is-evening #pupitre-info { background-image: url('/materials/archive-frame-mobile-evening.webp'); }
-  #pupitre-close { top: min(39px, 7dvh); right: 24px; z-index: 1; }
-  .pupitre-insert { flex-direction: column; gap: 9px; justify-content: safe center; }
-  .pupitre-preview { width: min(88%, 34dvh, 274px); margin: 3px auto; }
-  .pupitre-preview img { aspect-ratio: 1.3; }
-  #pupitre-title { font-size: 42px; }
-  .pupitre-rule { margin: 4px auto 12px; }
+  .is-evening .project-info { background-image: url('/materials/archive-frame-mobile-evening.webp'); }
+  .project-close { top: min(39px, 7dvh); right: 24px; z-index: 1; }
+  .project-insert { flex-direction: column; gap: 9px; justify-content: safe center; }
+  .project-preview { width: min(88%, 34dvh, 274px); margin: 3px auto; }
+  .project-preview img { aspect-ratio: 1.3; }
+  .project-description h2 { font-size: 42px; }
+  .project-rule { margin: 4px auto 12px; }
 }
 @media (max-width: 360px), (max-width: 685px) and (max-height: 690px) {
-  #pupitre-info { font-size: 17px; line-height: 1.29; }
-  .pupitre-description p { margin-bottom: 8px; }
+  .project-info { font-size: 17px; line-height: 1.29; }
+  .project-description p { margin-bottom: 8px; }
+}
+
+#quote-garden-info .project-description h2 { font-size: clamp(34px, 6.5vw, 45px); }
+.project-crop { overflow: hidden; border: 1px solid #80613b; }
+.project-crop img { transform: scale(1.36); border: none; }
+@media (max-width: 685px) and (max-height: 630px) {
+  #quote-garden-info .project-preview { width: min(80%, clamp(110px, 100dvh - 449px, 34dvh)); }
 }

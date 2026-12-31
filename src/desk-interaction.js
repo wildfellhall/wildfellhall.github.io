@@ -2,12 +2,17 @@ import * as THREE from 'three';
 import { createDeskOrbit, frameCamera, frameSize, overviewHeight, projectedScale } from './desk-camera.js';
 import { connectArchive } from './gazette.js';
 
-export function createDeskInteraction({ canvas, room, camera, desk, book, gazette, globe, status, invalidate, resetView }) {
+export function createDeskInteraction({ canvas, room, camera, desk, book, gazette, globe, vase, status, invalidate, resetView }) {
   const zoomIn = document.querySelector('#zoom-in'), zoomOut = document.querySelector('#zoom-out');
-  const globeLink = document.querySelector('#pupitre-globe');
-  let focusedGlobe = false;
-  const globeTouch = new THREE.Vector2();
-  globeLink.addEventListener('focus', () => { focusedGlobe = true; invalidate(); });
+  const projects = [
+    { id: 'pupitre', model: globe, link: document.querySelector('#pupitre-globe'), span: 2, offset: .095 },
+    { id: 'quote-garden', model: vase, link: document.querySelector('#quote-garden-vase'), span: 2.65, offset: 0 },
+  ];
+  let focusedProject = null;
+  for (const project of projects) {
+    project.touch = new THREE.Vector2();
+    project.link.addEventListener('focus', () => { focusedProject = project.model; invalidate(); });
+  }
   const drawerControls = document.querySelector('#drawer-controls');
   const buttons = [...drawerControls.querySelectorAll('button')];
   const names = ['left', 'centre', 'right'];
@@ -102,7 +107,7 @@ export function createDeskInteraction({ canvas, room, camera, desk, book, gazett
     bookControls.hidden = !enabled || (reading && reader !== 'book');
     gazetteButton.hidden = !enabled || !gazette || (reading && reader !== 'gazette');
     drawerControls.hidden = !enabled || reading;
-    globeLink.hidden = reading;
+    for (const { link } of projects) link.hidden = reading;
     bookRead.setAttribute('aria-pressed', String(reading));
     bookRead.setAttribute('aria-label', reading ? 'Return to desk' : activePublication === 'gazette' ? 'Read Gazette full screen' : 'Read book full screen');
     viewReset.setAttribute('aria-label', reading ? `Fit ${reader === 'gazette' ? 'Gazette' : 'book'} to screen` : 'Reset view');
@@ -154,14 +159,18 @@ export function createDeskInteraction({ canvas, room, camera, desk, book, gazett
     // Respect occlusion: clicking the top above a closed drawer does nothing.
     for (let object = hit?.object; object; object = object.parent) {
       if (object.userData.globePick) return 'pupitre';
+      if (object.userData.vasePick) return 'quote-garden';
       if (object.userData.gazettePick) return 'gazette:toggle';
       if (object.userData.bookAction) return `book:${object.userData.bookAction}`;
       if (object.userData.drawerIndex !== undefined) return `drawer:${object.userData.drawerIndex}`;
     }
-    // Allow a 44px tap even when the bowl is smaller on narrow phones.
-    // The raycast above gives any visible publication or drawer priority.
-    if (pointerType === 'touch' && !reading && globe.group.visible &&
-        Math.abs(x - rect.left - globeTouch.x) <= 22 && Math.abs(y - rect.top - globeTouch.y) <= 22) return 'pupitre';
+    // Keep a minimum 44px tap area, giving visible publications and drawers priority.
+    if (pointerType === 'touch' && !reading) {
+      for (const { id, model, touch } of projects) {
+        if (model.group.visible && Math.abs(x - rect.left - touch.x) <= 22 &&
+            Math.abs(y - rect.top - touch.y) <= 22) return id;
+      }
+    }
     return null;
   }
   function activateBook(action) {
@@ -303,7 +312,9 @@ export function createDeskInteraction({ canvas, room, camera, desk, book, gazett
         }
       }
       else if (target.startsWith('gazette:')) { if (!reading) activateGazette('toggle'); }
-      else if (target === 'pupitre') { clearTap(); globeLink.click(); }
+      else if (target === 'pupitre' || target === 'quote-garden') {
+        clearTap(); projects.find(project => project.id === target).link.click();
+      }
       else toggleDrawer(Number(target.slice(7)));
     }
     if (cancelled) clearTap();
@@ -418,7 +429,7 @@ export function createDeskInteraction({ canvas, room, camera, desk, book, gazett
         if (Math.abs(y - pan.y) > view.y * marginY) pan.y = y;
         clampPan();
       }
-      if (focusedGlobe) { reveal(globe.anchor(), .40, .36); focusedGlobe = false; }
+      if (focusedProject) { reveal(focusedProject.anchor(), .40, .36); focusedProject = null; }
       if (focusedDrawer !== null) { reveal(anchorFor(focusedDrawer), .425, .40); focusedDrawer = null; }
       if (focusedBook !== null) { reveal(book.anchor(focusedBook), .425, .40); focusedBook = null; }
       // Shift the sensor so the point under a pinch or wheel stays fixed
@@ -448,13 +459,15 @@ export function createDeskInteraction({ canvas, room, camera, desk, book, gazett
         button.style.top = `${THREE.MathUtils.clamp((1 - point.y) * rect.height / 2, 26, rect.height - 26)}px`;
       });
       if (!reading) {
-        const point = globe.anchor();
-        const diameter = 2 * globe.group.scale.x * rect.height * projectedScale(camera, point);
-        point.project(camera);
-        globeTouch.set((point.x + 1) * rect.width / 2, (1 - point.y) * rect.height / 2 + diameter * .095);
-        globeLink.style.setProperty('--globe-x', `${THREE.MathUtils.clamp(globeTouch.x, 0, rect.width)}px`);
-        globeLink.style.setProperty('--globe-y', `${globeTouch.y}px`);
-        globeLink.style.setProperty('--diameter', `${diameter}px`);
+        for (const { model, link, span, offset, touch } of projects) {
+          const point = model.anchor();
+          const diameter = span * model.group.scale.x * rect.height * projectedScale(camera, point);
+          point.project(camera);
+          touch.set((point.x + 1) * rect.width / 2, (1 - point.y) * rect.height / 2 + diameter * offset);
+          link.style.setProperty('--project-x', `${THREE.MathUtils.clamp(touch.x, 0, rect.width)}px`);
+          link.style.setProperty('--project-y', `${touch.y}px`);
+          link.style.setProperty('--diameter', `${diameter}px`);
+        }
       }
       const { motion } = book;
       if (motion.phase !== lastBookPhase || motion.page !== lastBookPage) {

@@ -11,8 +11,9 @@ import { createControlFrame } from './control-frame.js';
 import { createBook } from './book.js';
 import { createGazette, connectArchive } from './gazette.js';
 import { applyWoodCoordinates } from './wood-finish.js';
+import { createGardenVase } from './garden-vase.js';
 import { createSnowGlobe } from './snow-globe.js';
-import { connectPupitre } from './pupitre.js';
+import { connectProjectInfo } from './project-info.js';
 import { parseBookText } from './book-text.js';
 
 const room = document.querySelector('#room'), canvas = document.querySelector('#desk');
@@ -24,7 +25,7 @@ const bookText = fetch(`${import.meta.env.BASE_URL}book.txt`, { cache: 'no-cache
 const lightButton = document.querySelector('#light-toggle'), viewButton = document.querySelector('#view-toggle');
 const motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
 let evening = false, close = false, engine;
-connectPupitre();
+connectProjectInfo();
 lightButton.addEventListener('click', () => {
   evening = !evening;
   lightButton.setAttribute('aria-pressed', String(evening));
@@ -99,9 +100,10 @@ async function init() {
   });
   await document.fonts.load('36px "Archive Pica"').catch(() => {});
   const globe = createSnowGlobe(desk.surfaceMaterial);
-  // The fallback photograph has its own responsive, clickable globe layer.
-  globe.group.visible = !room.hasAttribute('data-capture-background');
-  desk.writingSurface.add(globe.group);
+  const vase = createGardenVase();
+  // Both clickable objects are separate responsive layers in the fallback.
+  vase.group.visible = globe.group.visible = !room.hasAttribute('data-capture-background');
+  desk.writingSurface.add(globe.group, vase.group);
   const furniture = new THREE.Group();
   furniture.add(interior.group, carpet, desk.group);
   // Continue the desktop's actual grain field beneath the close reading view.
@@ -126,7 +128,7 @@ async function init() {
   let width = 0, height = 0, frame = 0, lastTime = 0;
   let graphicsAvailable = true;
   let currentLight = 0, currentDetail = 0, wasReading = false;
-  const interaction = createDeskInteraction({ canvas, room, camera, desk, book, gazette, globe, status, invalidate, resetView: () => setDetail(false) });
+  const interaction = createDeskInteraction({ canvas, room, camera, desk, book, gazette, globe, vase, status, invalidate, resetView: () => setDetail(false) });
   const afternoon = new THREE.Color('#fff0d6'), dusk = new THREE.Color('#ffcb94');
   const sky = new THREE.Color('#e9edf1'), duskSky = new THREE.Color('#b9c0d0');
   function resize() {
@@ -159,6 +161,7 @@ async function init() {
     const { target, direction, portrait, height: viewHeight, width: viewWidth } = roomView(aspect, currentDetail);
     if (!interaction.reading) {
       book.place(viewWidth, portrait); gazette?.place(viewWidth, portrait);
+      if (vase.place(viewWidth, portrait, currentDetail)) renderer.shadowMap.needsUpdate = true;
       if (globe.place(viewWidth, portrait, currentDetail)) renderer.shadowMap.needsUpdate = true;
     }
     book.group.visible = interaction.readingPublication !== 'gazette';

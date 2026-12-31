@@ -13,14 +13,14 @@
     <main id="room" aria-label="An antique white wooden writing desk">
       <div id="desk-fallback" aria-hidden="true">
         <picture>
-          <source media="(min-aspect-ratio: 3/2)" srcset="./materials/desk-still-wide.webp?v=overhead-2" />
-          <source media="(max-aspect-ratio: 6/7)" srcset="./materials/desk-still-portrait.webp?v=overhead-2" />
-          <img src="./materials/desk-still.webp?v=overhead-2" alt="" fetchpriority="high" />
+          <source media="(min-aspect-ratio: 3/2)" srcset="./materials/desk-still-wide.webp?v=garden-1" />
+          <source media="(max-aspect-ratio: 6/7)" srcset="./materials/desk-still-portrait.webp?v=garden-1" />
+          <img src="./materials/desk-still.webp?v=garden-1" alt="" fetchpriority="high" />
         </picture>
       </div>
       <h1 class="sr-only">Wildfell Hall</h1>
-      <canvas id="desk" aria-describedby="desk-help" aria-label="An antique ivory writing desk beside a draped arched window, with a small glass snow globe containing a white and pink miniature study, a loosely folded Wildfell Gazette and untied flax twine, a maroon leather-bound copy of The Tenant of Wildfell Hall, visible wood grain, carved drawers, porcelain and brass knobs, cabriole legs, a brass oval crest with embossed gold script, roses and leaves, and a light pink floral carpet over oak parquet in a rose-papered room"></canvas>
-      <p id="desk-help" class="sr-only">Drag with the left mouse button or one finger to orbit the desk. Use the arrow keys to rotate. Right-drag, Shift-drag, Shift plus arrow keys, or drag with two fingers to pan. Scroll, drag with the middle button, pinch, or use the plus and minus keys to zoom. Zoom out to see the entire room. Drag to pan while reading. Press Home or use Reset view to return to the starting view. Click or tap a drawer to open or close it, or Tab to its knob and press Enter or Space. Click the maroon book to open it. Double-click or double-tap the book for a full-screen reading view, or use the Read book full screen button. Click the right page to turn forward, or the left page to turn back. With the book open, the left and right arrow keys turn pages. Escape returns from reading view to the same page on the desk; otherwise it closes the book. Tab also reaches the book and page controls. Click the loosely folded newspaper to unfold the Wildfell Gazette on the desk. Its reading control opens a separate reading view. The calendar opens a date list; the Gazette arrows turn continuation sheets. Escape returns to the desk. The glass snow globe opens Pupitre in a new tab and shows its description here.</p>
+      <canvas id="desk" aria-describedby="desk-help" aria-label="An antique ivory writing desk beside a draped arched window, with garden roses in a porcelain vase, a small glass snow globe containing a white and pink miniature study, a loosely folded Wildfell Gazette and untied flax twine, a maroon leather-bound copy of The Tenant of Wildfell Hall, visible wood grain, carved drawers, porcelain and brass knobs, cabriole legs, a brass oval crest with embossed gold script, roses and leaves, and a light pink floral carpet over oak parquet in a rose-papered room"></canvas>
+      <p id="desk-help" class="sr-only">Drag with the left mouse button or one finger to orbit the desk. Use the arrow keys to rotate. Right-drag, Shift-drag, Shift plus arrow keys, or drag with two fingers to pan. Scroll, drag with the middle button, pinch, or use the plus and minus keys to zoom. Zoom out to see the entire room. Drag to pan while reading. Press Home or use Reset view to return to the starting view. Click or tap a drawer to open or close it, or Tab to its knob and press Enter or Space. Click the maroon book to open it. Double-click or double-tap the book for a full-screen reading view, or use the Read book full screen button. Click the right page to turn forward, or the left page to turn back. With the book open, the left and right arrow keys turn pages. Escape returns from reading view to the same page on the desk; otherwise it closes the book. Tab also reaches the book and page controls. Click the loosely folded newspaper to unfold the Wildfell Gazette on the desk. Its reading control opens a separate reading view. The calendar opens a date list; the Gazette arrows turn continuation sheets. Escape returns to the desk. The glass snow globe opens Pupitre in a new tab and shows its description here. Select the vase of flowers to visit Quote Garden in a new tab and read about it here.</p>
       <article id="book-transcript" class="sr-only" aria-label="Current book pages" hidden></article>
       <div id="book-controls" role="group" aria-label="The Tenant of Wildfell Hall, ornamented aged pages" aria-controls="book-transcript" hidden>
         <button class="book-hotspot" data-book-action="toggle" aria-label="Open The Tenant of Wildfell Hall" aria-expanded="false"></button>
@@ -47,25 +47,53 @@
       </dialog>
       <a id="pupitre-globe" href="https://pupitre-desk.vercel.app/" target="_blank" rel="noopener noreferrer"
          aria-label="Pupitre snow globe — show details and visit Pupitre in a new tab" aria-haspopup="dialog" aria-controls="pupitre-info"></a>
-      <dialog id="pupitre-info" aria-labelledby="pupitre-title">
-        <button id="pupitre-close" aria-label="Close Pupitre details" autofocus>
+      <dialog id="pupitre-info" class="project-info" aria-labelledby="pupitre-title">
+        <button id="pupitre-close" class="project-close" aria-label="Close Pupitre details" autofocus>
           <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" aria-hidden="true"><path d="m10 10 12 12M22 10 10 22M8 6l2 4-4-2m18-2-2 4 4-2M8 26l2-4-4 2m18 2-2-4 4 2"/></svg>
         </button>
-        <div class="pupitre-insert">
-          <div class="pupitre-preview">
-            <img class="pupitre-day" src="./src/assets/pupitre/romantic-desk.webp" width="1280" height="800" loading="lazy"
+        <div class="project-insert">
+          <div class="project-preview">
+            <img class="project-day" src="./src/assets/pupitre/romantic-desk.webp" width="1280" height="800" loading="lazy"
                  alt="The Romantic desk in Pupitre, with an ivory typewriter and an open book beneath an arched window.">
-            <img class="pupitre-evening" src="./src/assets/pupitre/winter-evening.webp" width="1280" height="800" loading="lazy"
+            <img class="project-evening" src="./src/assets/pupitre/winter-evening.webp" width="1280" height="800" loading="lazy"
                  alt="The Romantic desk in Pupitre beside a glowing fireplace, with snow outside the window.">
           </div>
-          <div class="pupitre-description">
+          <div class="project-description">
             <h2 id="pupitre-title">Pupitre</h2>
-            <svg class="pupitre-rule" viewBox="0 0 200 22" fill="none" stroke="currentColor" aria-hidden="true">
+            <svg class="project-rule" viewBox="0 0 200 22" fill="none" stroke="currentColor" aria-hidden="true">
               <path d="M0 11h65q10 0 16-6c8-8 16 1 8 4-5 2-6-4-2-4M62 11c18 0 21 15 36 0m102 0h-65q-10 0-16-6c-8-8-16 1-8 4 5 2 6-4 2-4m25 6c-18 0-21 15-36 0M100 3q8 8 0 16-8-8 0-16Z"/>
             </svg>
             <p>Pupitre is a 3D desk for writing, reading and planning. Choose from six design collections and arrange your study to suit you.</p>
             <p>Annotate a novel, plan your week or set a focus timer and write to the sound of rain. Your drafts and desk layouts stay on your computer.</p>
-            <a id="pupitre-visit" href="https://pupitre-desk.vercel.app/" target="_blank" rel="noopener noreferrer">Visit Pupitre<span class="sr-only"> in a new tab</span>
+            <a id="pupitre-visit" class="project-visit" href="https://pupitre-desk.vercel.app/" target="_blank" rel="noopener noreferrer">Visit Pupitre<span class="sr-only"> in a new tab</span>
+              <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" aria-hidden="true"><path d="M4 16 16 4M6 4h10v10"/></svg>
+            </a>
+          </div>
+        </div>
+      </dialog>
+      <a id="quote-garden-vase" href="https://quote-garden-fawn.vercel.app/" target="_blank" rel="noopener noreferrer"
+         aria-label="Quote Garden flower vase — show details and visit Quote Garden in a new tab" aria-haspopup="dialog" aria-controls="quote-garden-info"></a>
+      <dialog id="quote-garden-info" class="project-info" aria-labelledby="quote-garden-title">
+        <button id="quote-garden-close" class="project-close" aria-label="Close Quote Garden details" autofocus>
+          <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" aria-hidden="true"><path d="m10 10 12 12M22 10 10 22M8 6l2 4-4-2m18-2-2 4 4-2M8 26l2-4-4 2m18 2-2-4 4 2"/></svg>
+        </button>
+        <div class="project-insert">
+          <div class="project-preview">
+            <div class="project-crop">
+              <img class="project-day" src="./src/assets/quote-garden/backyard-preview.webp" width="1280" height="782" loading="lazy"
+                 alt="Irises and alliums beside a cottage path in Quote Garden.">
+              <img class="project-evening" src="./src/assets/quote-garden/wisteria-arch.webp" width="1280" height="782" loading="lazy"
+                 alt="Wisteria in bloom over a garden bench in Quote Garden at golden hour.">
+            </div>
+          </div>
+          <div class="project-description">
+            <h2 id="quote-garden-title">Quote Garden</h2>
+            <svg class="project-rule" viewBox="0 0 200 22" fill="none" stroke="currentColor" aria-hidden="true">
+              <path d="M0 11h65q10 0 16-6c8-8 16 1 8 4-5 2-6-4-2-4M62 11c18 0 21 15 36 0m102 0h-65q-10 0-16-6c-8-8-16 1-8 4 5 2 6-4 2-4m25 6c-18 0-21 15-36 0M100 3q8 8 0 16-8-8 0-16Z"/>
+            </svg>
+            <p>Plant a literary quotation or a line of your own as a rose, a bluebell or a sprig of lavender.</p>
+            <p>Your garden grows between visits. Water a plant to give it an extra day’s growth, or select it to reread your words.</p>
+            <a id="quote-garden-visit" class="project-visit" href="https://quote-garden-fawn.vercel.app/" target="_blank" rel="noopener noreferrer">Visit Quote Garden<span class="sr-only"> in a new tab</span>
               <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" aria-hidden="true"><path d="M4 16 16 4M6 4h10v10"/></svg>
             </a>
           </div>

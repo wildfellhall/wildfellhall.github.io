@@ -493,7 +493,7 @@ test('browsers without WebGL show the matching still desk', async () => {
     return { width: image.naturalWidth, source: image.currentSrc };
   });
   assert.ok(still.width > 0);
-  assert.match(still.source, /desk-still-portrait\.webp\?v=overhead-2$/);
+  assert.match(still.source, /desk-still-portrait\.webp\?v=garden-1$/);
   assert.equal(await page.locator('.desk-controls').isVisible(), false);
   assert.equal(await page.locator('#drawer-controls').isVisible(), false);
   assert.equal(await page.locator('#book-controls').isVisible(), false);
@@ -503,7 +503,7 @@ test('browsers without WebGL show the matching still desk', async () => {
   await page.waitForFunction(() => document.querySelector('#desk-fallback img').currentSrc.includes('desk-still-wide.webp'));
   assert.match(await page.locator('#desk-fallback img').evaluate(async image => {
     await image.decode(); return image.currentSrc;
-  }), /desk-still-wide\.webp\?v=overhead-2$/);
+  }), /desk-still-wide\.webp\?v=garden-1$/);
   await page.screenshot({ path: 'test-results/fallback-wide.png' });
   await page.close();
 });
@@ -635,7 +635,7 @@ test('the window, curtains and daylight share the centre of the back wall', asyn
   try {
     await page.route(baseURL, route => route.fulfill({ contentType: 'text/html', body: '<!doctype html>' }));
     await page.goto(baseURL);
-    const centres = await page.evaluate(async () => {
+    const { centres, width, height } = await page.evaluate(async () => {
       const { createWritingRoom } = await import('/src/writing-room.js');
       const { group } = await createWritingRoom(0);
       const back = group.getObjectByName('back');
@@ -644,14 +644,80 @@ test('the window, curtains and daylight share the centre of the back wall', asyn
         const { min, max } = mesh.geometry.boundingBox;
         return (min.x + max.x) / 2;
       };
-      return [
+      const glass = back.children.find(part => part.material.uniforms?.glass);
+      const centres = [
         centre(back.children.find(part => part.material.vertexColors)),
-        centre(back.children.find(part => part.material.uniforms?.glass)),
+        centre(glass),
         centre(back.children.find(part => part.material.sheen > 0)),
         group.children.find(part => part.isSpotLight).position.x,
       ];
+      const { min, max } = glass.geometry.boundingBox;
+      return { centres, width: max.x - min.x, height: max.y - min.y };
     });
+    assert.ok(width > 6.5 && height > 7.1, 'The enlarged pointed glazing fills the space behind the desk');
     for (const x of centres) assert.ok(Math.abs(x) < 1e-5, 'The desk centreline is at x = 0');
+  } finally {
+    await page.close();
+  }
+});
+
+test('the upholstered armchair tucks under the desktop and stays in place during an orbit', async () => {
+  const page = await browser.newPage();
+  try {
+    await page.route(baseURL, route => route.fulfill({ contentType: 'text/html', body: '<!doctype html>' }));
+    await page.goto(baseURL);
+    const proof = await page.evaluate(async () => {
+      const THREE = await import('/node_modules/three/build/three.module.js');
+      const { DESK } = await import('/src/desk.js');
+      const { createWritingRoom } = await import('/src/writing-room.js');
+      const room = await createWritingRoom(DESK.floorY);
+      const chair = room.group.getObjectByName('rose-velvet-armchair');
+      const curtain = room.group.getObjectByName('back').children.find(part => part.material.sheen > 0);
+      room.group.updateMatrixWorld(true);
+      const { min, max } = new THREE.Box3().setFromObject(chair);
+      const curtains = new THREE.Box3().setFromObject(curtain);
+      const hit = (x, z, direction) => new THREE.Raycaster(
+        new THREE.Vector3(x, DESK.floorY + 5.1, z), new THREE.Vector3(0, 0, direction),
+      ).intersectObject(chair)[0];
+      const edge = -DESK.depth / 2;
+      const centre = hit(0, 0, -1);
+      const arms = [-2.05, 2.05].map(x => hit(x, 0, -1).point.z);
+      const reverse = hit(0, -10, 1);
+      // Only the upholstery passes beneath the lip at apron height.
+      // The carved feet and the seat rail have more room below it.
+      const tucked = new THREE.Box3();
+      const point = new THREE.Vector3();
+      for (const part of chair.children) {
+        if (!part.material.sheen) continue;
+        const p = part.geometry.attributes.position;
+        for (let i = 0; i < p.count; i++) {
+          point.fromBufferAttribute(p, i).applyMatrix4(part.matrixWorld);
+          if (point.z > edge) tucked.expandByPoint(point);
+        }
+      }
+      const visible = [24, -24].map(z => {
+        room.cutaway({x: 0, y: 7, z});
+        let found = false;
+        room.group.traverseVisible(part => { if (part === chair) found = true; });
+        return found;
+      });
+      return {
+        centred: Math.abs(min.x + max.x) < .01,
+        // The underside is at -0.40 and the apron relief reaches z = -3.582.
+        clearance: min.z > curtains.max.z && tucked.max.y < -.40 && tucked.max.z < -3.582,
+        underlap: arms.map(z => z - edge),
+        grounded: Math.abs(min.y - DESK.floorY) < .001 && max.y > DESK.surfaceY,
+        arms: arms.every(z => z > centre.point.z + 2) && Math.abs(arms[0] - arms[1]) < .01,
+        front: centre.object.material.name,
+        reverse: reverse.object.material.name,
+        visible,
+      };
+    });
+    assert.ok(proof.centred && proof.clearance && proof.grounded, JSON.stringify(proof));
+    assert.ok(proof.arms && proof.underlap.every(depth => depth > .1));
+    assert.equal(proof.front, 'diamond-tufted-rose-velvet');
+    assert.equal(proof.reverse, 'rose-damask-chair-back');
+    assert.deepEqual(proof.visible, [true, true]);
   } finally {
     await page.close();
   }
@@ -764,8 +830,8 @@ test('turning printed leaves retain the ink-compressed paper surface on both fac
   assert.deepEqual(proof, {printed: true, blank: true}); await page.close();
 });
 
-async function checkPupitrePreview(info, scene) {
-  const picture = info.getByRole('img', { name: /Romantic desk in Pupitre/ });
+async function checkProjectPreview(info, scene) {
+  const picture = info.getByRole('img');
   await picture.waitFor();
   const src = await picture.evaluate(async img => {
     await img.decode();
@@ -797,7 +863,7 @@ test('the Pupitre globe opens one tab and shows the matching app screenshot on c
     assert.equal(page.context().pages().length, 2);
     assert.equal(await tab.evaluate(() => window.opener === null), true);
     await tab.close(); await page.bringToFront();
-    await checkPupitrePreview(info, scene);
+    await checkProjectPreview(info, scene);
     assert.match(await info.innerText(), /six design collections/);
     assert.equal(await info.locator('a').getAttribute('href'), url);
     assert.ok(await info.evaluate(d => d.scrollWidth <= d.clientWidth && document.fonts.check('19px "Archive Pica"')));
@@ -832,7 +898,63 @@ test('the Pupitre globe opens one tab and shows the matching app screenshot on c
   assert.deepEqual(errors, []); await page.close();
 });
 
-test('the still Pupitre globe and its description work without WebGL', async () => {
+test('the Quote Garden bouquet and porcelain vase open the project by mouse, keyboard and touch', async () => {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 850 }, hasTouch: true, reducedMotion: 'reduce' });
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
+  const url = 'https://quote-garden-fawn.vercel.app/';
+  await page.context().route(url, route => route.fulfill({ contentType: 'text/html', body: '<title>Quote Garden</title>' }));
+  await page.goto(baseURL); await page.locator('#room.is-ready').waitFor({ timeout: startupTimeout }); await nextFrame(page);
+  const link = page.getByRole('link', { name: /Quote Garden flower vase/ });
+  const info = page.getByRole('dialog', { name: 'Quote Garden' });
+  async function visit(activate, scene = 'backyard-preview') {
+    const [tab] = await Promise.all([page.waitForEvent('popup', { timeout: 5000 }), activate()]);
+    await tab.waitForURL(url);
+    assert.equal(page.context().pages().length, 2);
+    assert.ok(await tab.evaluate(() => window.opener === null));
+    await tab.close(); await page.bringToFront();
+    await checkProjectPreview(info, scene);
+    assert.match(await info.innerText(), /literary quotation/);
+    assert.equal(await info.locator('a').getAttribute('href'), url);
+    assert.equal(await page.locator('#pupitre-info').isVisible(), false);
+    assert.ok(await info.evaluate(d => d.scrollWidth <= d.clientWidth && document.fonts.check('19px "Archive Pica"')));
+  }
+  const box = await link.boundingBox(), x = box.x + box.width / 2, y = box.y + box.height / 2;
+  assert.ok(box.x > 0 && box.x + box.width < 320 && box.y > 270);
+  await visit(() => page.mouse.click(x, y));
+  await page.screenshot({ path: 'test-results/quote-garden-info.png' });
+  await page.keyboard.press('Escape'); await info.waitFor({ state: 'hidden' });
+  // A drag from a flower should orbit without following the link. From
+  // the lowered camera the porcelain body is visible below the flowers.
+  await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x, y - 149, { steps: 4 });
+  await page.mouse.up(); await nextFrame(page);
+  assert.equal(page.context().pages().length, 1);
+  assert.equal(await info.isVisible(), false);
+  const low = await link.boundingBox();
+  await visit(() => page.mouse.click(low.x + low.width / 2, low.y + 1.06 * low.height));
+  await page.locator('#quote-garden-close').click();
+  await page.locator('#light-toggle').click();
+  await link.focus(); await visit(() => page.keyboard.press('Enter'), 'wisteria-arch');
+  await info.screenshot({ path: 'test-results/quote-garden-evening.png' });
+  await page.locator('#quote-garden-close').click();
+  assert.ok(await link.evaluate(node => document.activeElement === node));
+  await page.locator('#light-toggle').click(); await page.locator('#view-reset').click();
+  await page.setViewportSize({ width: 390, height: 844 }); await nextFrame(page);
+  const phone = await link.boundingBox();
+  assert.ok(phone.x > 0 && phone.x + phone.width < 110 && phone.y > 0);
+  await visit(() => page.touchscreen.tap(phone.x + phone.width / 2, phone.y + phone.height / 2));
+  await page.screenshot({ path: 'test-results/quote-garden-phone.png' });
+  await page.locator('#quote-garden-close').tap();
+  await page.locator('[data-book-action="toggle"]').evaluate(button => button.click());
+  await page.locator('#book-read').tap();
+  await page.locator('#room[data-book-reading="true"]').waitFor();
+  assert.equal(await link.isVisible(), false);
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
+test('the still Pupitre globe and Quote Garden vase work without WebGL', async () => {
   const page = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true });
   await page.addInitScript(() => {
     const getContext = HTMLCanvasElement.prototype.getContext;
@@ -849,8 +971,19 @@ test('the still Pupitre globe and its description work without WebGL', async () 
   const [tab] = await Promise.all([page.waitForEvent('popup'), link.tap()]);
   await tab.waitForURL(url); await tab.close();
   assert.equal(await page.getByRole('dialog', { name: 'Pupitre' }).isVisible(), true);
-  await checkPupitrePreview(page.locator('#pupitre-info'), 'romantic-desk');
+  await checkProjectPreview(page.locator('#pupitre-info'), 'romantic-desk');
   await page.keyboard.press('Escape');
   assert.equal(await link.isVisible(), true);
+  const garden = 'https://quote-garden-fawn.vercel.app/';
+  await page.context().route(garden, route => route.fulfill({ body: 'Quote Garden' }));
+  const vase = page.locator('#quote-garden-vase');
+  assert.match(await vase.evaluate(a => getComputedStyle(a, '::before').backgroundImage), /quote-garden-vase-portrait\.webp/);
+  const [gardenTab] = await Promise.all([page.waitForEvent('popup'), vase.tap()]);
+  await gardenTab.waitForURL(garden); await gardenTab.close();
+  await checkProjectPreview(page.getByRole('dialog', { name: 'Quote Garden' }), 'backyard-preview');
+  await page.keyboard.press('Escape');
+  await page.setViewportSize({ width: 1440, height: 1000 }); await nextFrame(page);
+  assert.match(await vase.evaluate(a => getComputedStyle(a, '::before').backgroundImage), /quote-garden-vase\.webp/);
+  assert.ok((await vase.boundingBox()).x > 0);
   await page.close();
 });

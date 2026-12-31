@@ -3,7 +3,7 @@ import { bead, mesh } from './globe-workshop.js';
 
 const tau = Math.PI * 2;
 
-function scroll(parent, finish, points, thickness) {
+export function scroll(parent, finish, points, thickness) {
   const path = new THREE.CatmullRomCurve3(points.map((p) => new THREE.Vector3(...p)));
   mesh(parent, new THREE.TubeGeometry(path, points.length * 8, thickness, 9), finish);
   bead(parent, finish, ...points.at(-1), thickness * 1.08);
@@ -11,7 +11,7 @@ function scroll(parent, finish, points, thickness) {
 
 // The cross-section of each lobed leaf rises either side of a cut vein.
 // Its heel and edges disappear a little way into the backing timber.
-function leaf(parent, finish, x, y, z, angle, length, width) {
+export function leaf(parent, finish, x, y, z, angle, length, width) {
   const geometry = new THREE.PlaneGeometry(1, 1, 20, 10);
   const { position, uv } = geometry.attributes;
   for (let i = 0; i < position.count; i++) {
@@ -31,7 +31,7 @@ function leaf(parent, finish, x, y, z, angle, length, width) {
   mesh(parent, geometry, finish, x, y, z).rotation.z = angle;
 }
 
-function flower(parent, finish, x, y, z, radius) {
+export function flower(parent, finish, x, y, z, radius) {
   for (const [count, scale, level] of [
     [8, 1, 0],
     [6, 0.63, 0.21],

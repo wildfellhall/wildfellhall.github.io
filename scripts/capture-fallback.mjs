@@ -3,14 +3,14 @@ import { chromium } from '@playwright/test';
 import { createServer } from 'vite';
 import sharp from 'sharp';
 
-// Keep the globe and its shadow together in a transparent layer. Solve for
+// Keep each model and its shadow together in a transparent layer. Solve for
 // the minimum alpha that reproduces each lit pixel over the bare tabletop.
 // Identical areas (including the carvings) then disappear on smaller screens.
-async function globeLayer(bare, lit, box, pixelRatio) {
+async function objectLayer(bare, lit, box, pixelRatio, name, width) {
   const bounds = {
     left: Math.round((box.x - box.width * .25) * pixelRatio),
     top: Math.round((box.y - box.height * .25) * pixelRatio),
-    width: Math.round(box.width * 2 * pixelRatio),
+    width: Math.round(box.width * width * pixelRatio),
     height: Math.round(box.height * 1.5 * pixelRatio),
   };
   const rgba = image => sharp(image).extract(bounds).ensureAlpha().raw().toBuffer();
@@ -28,7 +28,7 @@ async function globeLayer(bare, lit, box, pixelRatio) {
     over[i + 3] = Math.round(alpha * 255);
   }
   await sharp(over, { raw: { width: bounds.width, height: bounds.height, channels: 4 } })
-    .webp({ quality: 97 }).toFile(new URL('../public/materials/pupitre-desk.webp', import.meta.url).pathname);
+    .webp({ quality: 97 }).toFile(new URL(`../public/materials/${name}.webp`, import.meta.url).pathname);
 }
 
 const globeOnly = process.argv.includes('--globe-only');
@@ -51,7 +51,7 @@ try {
     if (globeOnly && name !== 'desk-still') continue;
     const options = { viewport: { width, height }, deviceScaleFactor: globeOnly ? 1.5 : deviceScaleFactor, reducedMotion: 'reduce' };
     const page = await browser.newPage(options);
-    // The globe is a separate link on the fallback, so keep the tabletop
+    // The projects have separate links on the fallback, so keep the tabletop
     // beneath it bare. Place the marker before the deferred entry module runs.
     await page.addInitScript(() => {
       document.addEventListener('readystatechange', () => {
@@ -70,15 +70,24 @@ try {
       await sharp(capture).webp({ quality: 92 }).toFile(new URL(`../public/materials/${name}.webp`, import.meta.url).pathname);
       console.log(`Captured ${name}.webp`);
     }
-    if (name === 'desk-still') {
+    if (name === 'desk-still' || name === 'desk-still-portrait') {
       await page.close();
       const full = await browser.newPage(options);
       await full.goto(url);
       await full.locator('#room.is-ready').waitFor({ timeout: 90000 });
       await full.addStyleTag({ content: '.desk-controls, .room-vignette { visibility: hidden !important; }' });
       const rendered = await full.locator('#desk').screenshot();
-      await globeLayer(capture, rendered, await full.locator('#pupitre-globe').boundingBox(), options.deviceScaleFactor);
-      console.log('Captured pupitre-desk.webp');
+      if (name === 'desk-still') {
+        const globe = await full.locator('#pupitre-globe').boundingBox();
+        await objectLayer(capture, rendered, globe, options.deviceScaleFactor, 'pupitre-desk', 2);
+        console.log('Captured pupitre-desk.webp');
+      }
+      if (!globeOnly) {
+        const vase = await full.locator('#quote-garden-vase').boundingBox();
+        const layer = name === 'desk-still' ? 'quote-garden-vase' : 'quote-garden-vase-portrait';
+        await objectLayer(capture, rendered, vase, options.deviceScaleFactor, layer, 2.35);
+        console.log(`Captured ${layer}.webp`);
+      }
       await full.close();
       continue;
     }

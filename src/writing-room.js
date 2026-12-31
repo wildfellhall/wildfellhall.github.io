@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { batch, box, group, mesh, paintedTexture } from './globe-workshop.js';
+import { createArmchair } from './armchair.js';
 import { casingWidth, createRoomDoor } from './room-door.js';
 import { createCasement } from './room-window.js';
 
@@ -92,7 +93,7 @@ function wallpaper() {
 const width = 24,
   depth = 20.2,
   height = 13.6;
-const sill = 3.37, windowScaleY = 0.9;
+const sill = 3.37, windowScaleX = 1.22, windowScaleY = 1.14;
 
 function parquet() {
   const canvas = document.createElement('canvas');
@@ -182,7 +183,7 @@ function panelledWall(wall, width, m, hasWindow) {
     if (hasWindow) {
       // Keep the bounce and curtain shadows in the window's coordinates
       // so they follow the taller arch while the sill rests on the rail.
-      const dx = Math.abs(x);
+      const dx = Math.abs(x) / windowScaleX;
       const localY = (y - sill) / windowScaleY;
       const bounce = Math.exp(-(dx ** 2 + ((localY - 3.2) * windowScaleY) ** 2) / 21);
       const curtains = Math.exp(-(((dx - 2.92) / 0.64) ** 2 + ((localY - 3.2) / 4.12) ** 6));
@@ -289,8 +290,11 @@ export async function createWritingRoom(floorY) {
   }
   // The wall's local origin is on the centreline of the desk and plaque.
   const casement = group(back, 0, sill, 0);
-  casement.scale.set(0.95, windowScaleY, 1);
-  const [lightWindow, door] = await Promise.all([createCasement(casement, m), createRoomDoor()]);
+  casement.scale.set(windowScaleX, windowScaleY, 1);
+  const [lightWindow, door, chair] = await Promise.all([createCasement(casement, m), createRoomDoor(), createArmchair()]);
+  // Slip the rolls beneath the rear overhang, just shy of the apron.
+  chair.position.set(0, 0, -5.57);
+  room.add(chair);
   door.group.position.copy(front.position);
   door.group.rotation.copy(front.rotation);
   // batch bakes each wall's placement into the combined geometry.
