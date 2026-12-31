@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { PAGE_BASE, PAGE_DEPTH, SHEET_STEP } from './book-geometry.js';
 import { LEAF_COUNT } from './book-motion.js';
 
@@ -9,6 +10,21 @@ export const OPEN_HINGE = .040, JOINT = .06;
 export const BAND_POSITIONS = [-1.28, -.67, 0, .67, 1.28];
 const SECTIONS = 48, LENGTH_SEGMENTS = 160;
 
+const RIBBON_HALF_WIDTH = .102, NOTCH = .088;
+
+// Use the same drape for the satin and the lace. The loops projecting
+// past the selvedge follow the roll of the nearest fabric edge.
+function ribbonPoint(s, d, height) {
+  const bend = THREE.MathUtils.smoothstep(d, 0, .213);
+  const x = 1.61 + RIBBON_HALF_WIDTH * s - .10 * THREE.MathUtils.smoothstep(d, -.056, .46);
+  const flat = COVER_THICKNESS / 2 + .005;
+  const drop = THREE.MathUtils.lerp(flat, .004 - OPEN_HINGE, bend);
+  const u = THREE.MathUtils.clamp(s, -1, 1);
+  const roll = .013 * Math.sin(14 * d + .95 * u) ** 2 + .008 * (1 - u * u);
+  const lip = .01 * (u + 1) * THREE.MathUtils.smoothstep(d, .29, BOOKMARK_OVERHANG);
+  return new THREE.Vector3(x, drop + bend * roll + lip + height, COVER_DEPTH / 2 + d);
+}
+
 // The ribbon slips out under the last leaf, rounds the lower edge of the
 // back board and settles on the desk. Build both faces and the cut edges.
 export function createBookmarkGeometry() {
@@ -17,22 +33,48 @@ export function createBookmarkGeometry() {
   const start = PAGE_DEPTH / 2 - .055, end = COVER_DEPTH / 2 + BOOKMARK_OVERHANG;
   for (let i = 0; i < position.count; i++) {
     const s = 2 * position.getX(i), t = position.getZ(i) + .5;
-    // Only the last part of the weave is cut into a shallow swallowtail.
-    const notch = .088 * (1 - Math.abs(s)) * THREE.MathUtils.smoothstep(t, .64, 1);
+    const notch = NOTCH * (1 - Math.abs(s)) * THREE.MathUtils.smoothstep(t, .64, 1);
     const z = THREE.MathUtils.lerp(start, end, t) - notch;
-    const d = z - COVER_DEPTH / 2;
-    const bend = THREE.MathUtils.smoothstep(d, 0, .213);
-    const x = 1.61 + .102 * s - .10 * THREE.MathUtils.smoothstep(d, -.056, .46);
-    const flat = COVER_THICKNESS / 2 + .005;
-    const drop = THREE.MathUtils.lerp(flat, .004 - OPEN_HINGE, bend);
-    const roll = .013 * Math.sin(14 * d + .95 * s) ** 2 + .008 * (1 - s * s);
-    const lip = .01 * (s + 1) * THREE.MathUtils.smoothstep(d, .29, BOOKMARK_OVERHANG);
-    const y = drop + bend * roll + lip + position.getY(i) * .005;
-    position.setXYZ(i, x, y, z);
+    const p = ribbonPoint(s, z - COVER_DEPTH / 2, position.getY(i) * .005);
+    position.setXYZ(i, p.x, p.y, p.z);
     uv.setXY(i, s * .5 + .5, (z - start) / (end - start));
   }
   ribbon.computeVertexNormals();
   return ribbon;
+}
+
+export function createBookmarkLace() {
+  const threads = [];
+  function stitch(points, radius) {
+    const path = new THREE.CatmullRomCurve3(points);
+    threads.push(new THREE.TubeGeometry(path, (points.length - 1) * 3, radius, 6));
+  }
+  // Each scallop is stitched to the inset cord at both ends. Leave open
+  // eyelets between the little fan stitches so the desk shows through.
+  const seam = .86, from = (PAGE_DEPTH - COVER_DEPTH) / 2 - .01;
+  const to = BOOKMARK_OVERHANG - NOTCH * (1 - seam) - .007;
+  const count = 7, step = (to - from) / count;
+  for (const side of [-1, 1]) {
+    const at = (s, d) => ribbonPoint(side * s, d, .005);
+    stitch(Array.from({ length: count * 4 + 1 }, (_, i) => at(seam, from + step * i / 4)), .0045);
+    for (let i = 0; i < count; i++) {
+      const loop = (s, t) => at(s, from + step * (i + t));
+      stitch([loop(seam, 0), loop(1.1, .09), loop(1.24, .31), loop(1.26, .5),
+        loop(1.24, .69), loop(1.1, .91), loop(seam, 1)], .0046);
+      stitch([loop(1.21, .28), loop(.99, .32), loop(seam, .5),
+        loop(.99, .68), loop(1.21, .72)], .0034);
+      stitch([loop(seam, 0), loop(1.03, .24), loop(1.07, .5),
+        loop(1.03, .76), loop(seam, 1)], .0028);
+      stitch([loop(1.24, .39), loop(1.36, .5), loop(1.24, .61)], .0035);
+    }
+    // A fine cord follows the two bias cuts without filling in the V.
+    const hem = Array.from({ length: 9 }, (_, i) => at(seam * i / 8, to - NOTCH * seam * (1 - i / 8)));
+    hem.push(at(.96, BOOKMARK_OVERHANG - .009));
+    stitch(hem, .0038);
+  }
+  const lace = mergeGeometries(threads);
+  threads.forEach(thread => thread.dispose());
+  return lace;
 }
 
 // A leather wrap joins the outside faces of both boards with matching

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { BookMotion, LEAF_COUNT } from '../src/book-motion.js';
 import { createLeafGeometry, bendLeaf, PAGE_WIDTH, PAGE_BASE, SHEET_STEP, createPageBlock, sizePageBlock, sewnHeight, paperProfile } from '../src/book-geometry.js';
-import { createSpineGeometry, updateSpineGeometry, spineSection, createBookmarkGeometry, BOOKMARK_OVERHANG,
+import { createSpineGeometry, updateSpineGeometry, spineSection, createBookmarkGeometry, createBookmarkLace, BOOKMARK_OVERHANG,
   COVER_DEPTH, COVER_THICKNESS, CLOSED_HINGE, OPEN_HINGE, JOINT } from '../src/book-binding.js';
 
 test('the book traverses every blank leaf in both directions without exceeding either end', () => {
@@ -109,6 +109,20 @@ test('the bookmark clears the back board and rests above the desk with a notched
   assert.equal(tips.size, 2);
   assert.ok(middle > COVER_DEPTH / 2 && middle < end - .06);
   ribbon.dispose();
+});
+
+test('the lace extends past both sides of the satin but stays clear of the board and V-cut', () => {
+  const ribbon = createBookmarkGeometry(), lace = createBookmarkLace();
+  ribbon.computeBoundingBox(); lace.computeBoundingBox();
+  assert.ok(lace.boundingBox.min.x < ribbon.boundingBox.min.x && lace.boundingBox.max.x > ribbon.boundingBox.max.x);
+  assert.ok(lace.boundingBox.max.z < ribbon.boundingBox.max.z);
+  assert.ok(lace.attributes.normal.array.every(Number.isFinite));
+  const p = lace.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const belowCover = p.getZ(i) > COVER_DEPTH / 2;
+    assert.ok(p.getY(i) > (belowCover ? -OPEN_HINGE : COVER_THICKNESS / 2));
+  }
+  ribbon.dispose(); lace.dispose();
 });
 
 test('the leather spine stays closed and follows both moving cover attachments', () => {

@@ -9,7 +9,7 @@ import { BookMotion, LEAF_COUNT } from './book-motion.js';
 import { PAGE_WIDTH, PAGE_DEPTH, PAGE_BASE, SHEET_STEP, createLeafGeometry, bendLeaf, createPageBlock, sizePageBlock, sewnHeight, paperProfile } from './book-geometry.js';
 
 import { COVER_WIDTH, COVER_DEPTH, COVER_THICKNESS, CLOSED_HINGE, OPEN_HINGE, JOINT, BAND_POSITIONS,
-  BOOKMARK_OVERHANG, createBookmarkGeometry, createSpineGeometry, updateSpineGeometry,
+  BOOKMARK_OVERHANG, createBookmarkGeometry, createBookmarkLace, createSpineGeometry, updateSpineGeometry,
   createSpineFillet, updateSpineFillet } from './book-binding.js';
 
 export async function createBook(surfaceY, source = '', maxTextureSize = 4096) {
@@ -36,7 +36,8 @@ export async function createBook(surfaceY, source = '', maxTextureSize = 4096) {
   }
   const back = new THREE.Group(); back.position.y = OPEN_HINGE; group.add(back);
   board(back, 'leather-back-board', 'next');
-  mesh(createBookmarkGeometry(), materials.ribbon, back, 'pink-satin-bookmark', 'next');
+  const ribbon = mesh(createBookmarkGeometry(), materials.ribbon, back, 'pink-satin-bookmark', 'next');
+  mesh(createBookmarkLace(), materials.lace, ribbon, 'ivory-bookmark-lace', 'next');
   const front = new THREE.Group(); group.add(front);
   board(front, 'hinged-leather-front-board', 'toggle');
   for (const [parent, sign] of [[front, -1], [back, 1]]) {
