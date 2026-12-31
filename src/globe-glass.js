@@ -15,10 +15,11 @@ export function createGlass() {
     uniforms: {
       crystals: { value: crystals }, variation: { value: variation }, seeds: { value: seeds },
       backgroundColor: { value: null }, backgroundDepth: { value: null },
-      depthRange: { value: 0 }, dusk: { value: 0 },
+      clip: { value: new THREE.Vector2() }, dusk: { value: 0 },
     },
     vertexShader: `
-      varying vec3 eyeNormal;
+      #include <common>
+      varying vec3 eyeNormal, viewRay;
       varying vec2 radiusUV, surfaceUV;
       varying vec3 localPoint;
       varying float radius;
@@ -26,14 +27,20 @@ export function createGlass() {
         eyeNormal = normalize(normalMatrix * normal);
         localPoint = position; surfaceUV = uv;
         radius = length(modelMatrix[0].xyz);
-        radiusUV = .5 * radius * vec2(projectionMatrix[0][0],projectionMatrix[1][1]);
-        gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.);
+        vec4 eye = modelViewMatrix * vec4(position,1.);
+        gl_Position = projectionMatrix * eye;
+        viewRay = isPerspectiveMatrix(projectionMatrix) ? eye.xyz : vec3(0.,0.,-1.);
+        radiusUV = .5 * radius * vec2(projectionMatrix[0][0],projectionMatrix[1][1]) / gl_Position.w;
       }`,
     fragmentShader: `
       #include <common>
       uniform sampler2D backgroundColor, backgroundDepth, variation, seeds, crystals;
-      uniform float depthRange, dusk;
-      varying vec3 eyeNormal;
+      uniform vec2 clip;
+      uniform float dusk;
+      float viewDepth(float z) {
+        return clip.x == 0. ? z * clip.y : clip.x * clip.y / mix(clip.y, clip.x, z);
+      }
+      varying vec3 eyeNormal, viewRay;
       varying vec2 radiusUV, surfaceUV;
       varying vec3 localPoint;
       varying float radius;
@@ -64,7 +71,7 @@ export function createGlass() {
 
       void main() {
         vec2 uv = gl_FragCoord.xy / vec2(textureSize(backgroundColor,0));
-        float behind = (texture2D(backgroundDepth,uv).r-gl_FragCoord.z)*depthRange/radius;
+        float behind = (viewDepth(texture2D(backgroundDepth,uv).r)-viewDepth(gl_FragCoord.z))/radius;
         if (behind < -.002) discard;
         vec3 point = normalize(localPoint);
         vec2 st = point.xy + vec2(.43,-.36)*point.z;
@@ -74,7 +81,8 @@ export function createGlass() {
         vec2 ripple = vec2(broad.g,texture2D(variation,st.yx*.95).g)-.5;
         vec2 irregular = .034*ripple + .009*(fine.rg-.5);
         vec3 n = normalize(eyeNormal + vec3(irregular,0.));
-        float mu = clamp(n.z,0.,1.);
+        vec3 incident = normalize(viewRay);
+        float mu = clamp(dot(n,-incident),0.,1.);
         float seal = 1.-smoothstep(-.71,-.41,point.y);
         // Patches build up at the brass seal and on the cold shoulders.
         // A glancing ray passes through more of this thin, broken layer.
@@ -87,14 +95,13 @@ export function createGlass() {
         float rime = clamp(ice.r*lace*1.87 + cold*cold*smoothstep(.36,.72,fog)*.55,0.,1.);
         float facets = ice.g*lace;
         n = normalize(n + vec3(rime*(fine.gb-.5)*.085,0.));
-        vec3 incident = vec3(0.,0.,-1.);
         vec3 refracted = refract(incident,n,1./1.333);
         // Use the half chord of the liquid for a continuous lens, including
         // across hard depth changes at the edges of the books and curtain.
-        vec2 shift = radiusUV * refracted.xy * (.39*mu + .027 + .027*(broad.g-.5));
+        vec2 shift = radiusUV * (refracted.xy - incident.xy) * (.39*mu + .027 + .027*(broad.g-.5));
         shift += radiusUV*(irregular*.38 + .009*(fine.gr-.5))*(1.08-.67*mu);
         // A small trapped air pocket follows gravity. Project the circular
-        // waterline at the inside pole into the orthographic camera. The
+        // waterline at the inside pole into the camera. The
         // curled edge of the meniscus refracts more strongly than its centre.
         vec2 cap = eyeNormal.xy - .964*viewMatrix[1].xy;
         cap.y /= max(.16,viewMatrix[1].z);
@@ -213,7 +220,7 @@ export class GlassOutputPass extends OutputPass {
     const uniforms = shell.material.uniforms;
     uniforms.backgroundColor.value = read.texture;
     uniforms.backgroundDepth.value = this.depth ?? read.depthTexture;
-    uniforms.depthRange.value = camera.far - camera.near;
+    uniforms.clip.value.set(camera.isPerspectiveCamera ? camera.near : 0, camera.far);
     const mask = camera.layers.mask, clear = renderer.autoClear;
     renderer.autoClear = false; camera.layers.set(GLASS_LAYER);
     try {

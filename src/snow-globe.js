@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { projectedScale } from './desk-camera.js';
 import { palette, randomSequence } from './globe-workshop.js';
 import { createStudy } from './globe-study.js';
 import { createPlinth, FOOT } from './globe-base.js';
@@ -60,11 +61,11 @@ function snow(group, halo) {
   flakes.name = 'pupitre-snowflakes';
   flakes.onBeforeRender = (renderer, scene, camera) => {
     const target = renderer.getRenderTarget();
-    material.uniforms.pixels.value = .5 * target.height * camera.projectionMatrix.elements[5] * group.scale.x;
+    material.uniforms.pixels.value = target.height * projectedScale(camera, group.getWorldPosition(new THREE.Vector3())) * group.scale.x;
   };
   halo.onBeforeRender = (renderer, scene, camera) => {
     const target = renderer.getRenderTarget();
-    halo.material.size = .28 * target.height * camera.projectionMatrix.elements[5] * group.scale.x / renderer.getPixelRatio();
+    halo.material.size = .56 * target.height * projectedScale(camera, group.getWorldPosition(new THREE.Vector3())) * group.scale.x / renderer.getPixelRatio();
   };
   group.add(flakes);
   return material.uniforms.time;
@@ -117,8 +118,10 @@ export function createSnowGlobe(desktop) {
       // Keep the base centred in its original corner, including on phones.
       const cornerRadius = portrait ? THREE.MathUtils.clamp((viewWidth / 2 - 1.83) / 2, .39, .67) : .835;
       const scale = .8 * cornerRadius;
-      const x = Math.min(portrait ? 3.35 : 5.36, viewWidth / (2 + .28 * detail) - cornerRadius - .17);
-      const z = portrait ? -2.85 + detail * 1.02 : 2.42;
+      const limit = viewWidth / 2;
+      const x = portrait ? Math.min(3.35, limit - cornerRadius - .13)
+        : Math.min(5.36, limit * .82 - cornerRadius - .32);
+      const z = portrait ? -2.85 + detail * .62 : 2.42;
       const changed = group.position.x !== x || group.position.z !== z || group.scale.x !== scale;
       if (!changed) return false;
       group.position.set(x, FOOT * scale, z);
@@ -134,7 +137,7 @@ export function createSnowGlobe(desktop) {
       time.value = seconds;
       // Three scales the position of a child light but not its radiance or range.
       lamp.distance = .79 * group.scale.x;
-      lamp.intensity = (.145 + .064 * dusk) * group.scale.x ** 2;
+      lamp.intensity = (.179 + .064 * dusk) * group.scale.x ** 2;
     },
   };
 }

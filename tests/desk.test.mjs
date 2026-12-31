@@ -51,6 +51,9 @@ test('the leather book opens by its geometry, turns ornamented pages both ways, 
   assert.equal(await page.getByRole('button', { name: 'Close The Tenant of Wildfell Hall' }).getAttribute('aria-expanded'), 'true');
   assert.equal((await page.locator('#book-controls').innerText()).trim(), '', 'Book controls must not add visible labels');
   await page.screenshot({ path: 'test-results/book-open-desktop.png' });
+  // In perspective the right page and closed cover anchors are only 26px
+  // apart. Keep these separate clicks outside the 340ms reader gesture.
+  await page.waitForTimeout(360);
   const right = await bookPoint(page, 'next'); await page.mouse.click(right.x, right.y);
   await page.locator('#room[data-book-page="1"]').waitFor();
   const left = await bookPoint(page, 'previous'); await page.mouse.click(left.x, left.y);
@@ -76,11 +79,12 @@ test('touch opens the book and turns pages while pinching remains a zoom gesture
   const right = await bookPoint(page, 'next'); await page.touchscreen.tap(right.x, right.y);
   await page.locator('#room[data-book-page="1"]').waitFor();
   const touch = await page.context().newCDPSession(page);
+  const diameter = (await page.locator('#pupitre-globe').boundingBox()).width;
   await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 140, y: right.y, id: 0 }, { x: 250, y: right.y, id: 1 }] });
   await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 95, y: right.y, id: 0 }, { x: 295, y: right.y, id: 1 }] });
   await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await nextFrame(page);
   assert.equal(await page.locator('#room').getAttribute('data-book-page'), '1');
-  assert.equal(await page.getByRole('button', { name: 'Zoom out', exact: true }).isEnabled(), true);
+  assert.ok((await page.locator('#pupitre-globe').boundingBox()).width > diameter * 1.5);
   await page.getByRole('button', { name: 'Close book', exact: true }).tap();
   await page.locator('#room[data-book-phase="closed"]').waitFor();
   await page.getByRole('button', { name: 'Reset view' }).tap(); await nextFrame(page);
@@ -107,7 +111,7 @@ test('double-click reads the book full screen without turning a page and restore
   await page.goto(baseURL); await page.locator('#room.is-ready').waitFor({ timeout: startupTimeout }); await nextFrame(page);
   await page.screenshot({ path: 'test-results/book-corner-desktop.png' });
   const start = await drawerPoint(page, 0), cover = await bookPoint(page, 'toggle');
-  assert.ok(cover.x > 1000 && cover.y < 400, 'The smaller book should sit toward the upper-right desk corner');
+  assert.ok(cover.x > 900 && cover.y < 350, 'The smaller book should sit toward the upper-right desk corner');
   await page.mouse.dblclick(cover.x, cover.y, { delay: 60 });
   await page.locator('#room[data-book-reading="true"][data-book-phase="open"]').waitFor(); await nextFrame(page);
   assert.equal(await page.evaluate(() => document.fullscreenElement?.id), 'room');
@@ -196,7 +200,7 @@ test('drawers open independently by clicking their geometry, retain their carvin
   await page.locator('#room.is-ready').waitFor({ timeout: startupTimeout });
   const drawers = page.locator('.drawer-hotspot');
   const left = await drawerPoint(page, 0), right = await drawerPoint(page, 2);
-  assert.ok(Math.abs(left.y - right.y) < .1, 'Knobs on opposite sides should be level');
+  assert.ok(left.x < right.x && left.y > right.y + 90, 'The left drawer should be closer in the angled room view');
   await page.mouse.click(720, 350);
   assert.deepEqual(await drawers.evaluateAll(buttons => buttons.map(button => button.getAttribute('aria-expanded'))), ['false', 'false', 'false'], 'The desktop must occlude the closed drawers');
   for (const index of [1, 0, 2]) {
@@ -204,7 +208,8 @@ test('drawers open independently by clicking their geometry, retain their carvin
     await page.mouse.click(before.x, before.y);
     await nextFrame(page);
     assert.equal(await drawers.nth(index).getAttribute('aria-expanded'), 'true');
-    assert.ok((await drawerPoint(page, index)).y > before.y + 100, 'The knob must travel out with its drawer');
+    const after = await drawerPoint(page, index);
+    assert.ok(after.x > before.x + 40 && after.y > before.y + 75, 'The knob must travel along the drawer runners in perspective');
   }
   await page.screenshot({ path: 'test-results/drawers-open.png' });
   const centre = await drawerPoint(page, 1);
@@ -225,10 +230,73 @@ test('drawers open independently by clicking their geometry, retain their carvin
   await page.close();
 });
 
+test('left drag circles the desk, secondary gestures pan and zoom, and Home restores the view', async () => {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 900 }, reducedMotion: 'reduce' });
+  try {
+    await page.goto(baseURL);
+    await page.locator('#room.is-ready').waitFor({ timeout: startupTimeout });
+    await nextFrame(page);
+    const drag = async (button, dx, dy) => {
+      await page.mouse.move(410, 420);
+      await page.mouse.down({ button });
+      await page.mouse.move(410 + dx, 420 + dy, { steps: 3 });
+      await page.mouse.up({ button });
+      await nextFrame(page);
+    };
+    const start = await drawerPoint(page, 0);
+    const expectStart = async () => {
+      const point = await drawerPoint(page, 0);
+      assert.ok(Math.hypot(point.x - start.x, point.y - start.y) < 1);
+    };
+    await drag('left', 450, 0);
+    const back = await drawerPoint(page, 0);
+    assert.ok(back.x > (await drawerPoint(page, 2)).x, 'The order of the drawers reverses from behind');
+    await page.mouse.click(back.x, back.y);
+    assert.equal(await page.locator('.drawer-hotspot').first().getAttribute('aria-expanded'), 'false');
+    await drag('left', 450, 0);
+    await expectStart();
+    await drag('right', 74, 38);
+    const panned = await drawerPoint(page, 0);
+    assert.ok(Math.abs(panned.x - start.x - 74) < 1 && Math.abs(panned.y - start.y - 38) < 1);
+    const sizeBeforeZoom = (await page.locator('#pupitre-globe').boundingBox()).width;
+    await drag('middle', 0, -80);
+    assert.ok((await page.locator('#pupitre-globe').boundingBox()).width > sizeBeforeZoom * 1.5);
+    await page.locator('#desk').focus();
+    await page.keyboard.press('Home');
+    await nextFrame(page);
+    await expectStart();
+    await page.keyboard.press('ArrowUp');
+    await nextFrame(page);
+    assert.ok(Math.abs((await drawerPoint(page, 0)).y - start.y) > 10);
+    await page.keyboard.press('ArrowDown');
+    await nextFrame(page);
+    await expectStart();
+    await drag('left', -75, 32);
+    const angled = await drawerPoint(page, 0);
+    const book = await bookPoint(page, 'toggle');
+    await page.mouse.dblclick(book.x, book.y);
+    await page.locator('#room[data-book-reading="true"]').waitFor();
+    await page.getByRole('button', { name: 'Return to desk', exact: true }).click();
+    await page.waitForFunction(() => !document.fullscreenElement);
+    await nextFrame(page);
+    assert.deepEqual(await drawerPoint(page, 0), angled, 'The reader preserves the chosen orientation');
+  } finally {
+    await page.close();
+  }
+});
+
 test('wheel, buttons and keyboard zoom are bounded and Reset view restores the composition', async () => {
   const page = await browser.newPage({ viewport: { width: 1440, height: 1000 }, reducedMotion: 'reduce' });
   await page.goto(baseURL); await page.locator('#room.is-ready').waitFor({ timeout: startupTimeout });
   const start = await drawerPoint(page, 0);
+  const initialSpan = (await drawerPoint(page, 2)).x - start.x;
+  const globe = page.locator('#pupitre-globe'), before = await globe.boundingBox();
+  const x = before.x + before.width / 2, y = before.y + before.height / 2;
+  await page.mouse.move(x, y); await page.mouse.wheel(0, -100); await nextFrame(page);
+  const enlarged = await globe.boundingBox();
+  assert.ok(enlarged.width > before.width && Math.abs(enlarged.x + enlarged.width / 2 - x) < 2 &&
+    Math.abs(enlarged.y + enlarged.height / 2 - y) < 2, 'The first zoom step should keep the globe under the pointer');
+  await page.locator('#view-reset').click(); await nextFrame(page);
   await page.mouse.move(720, 450); await page.mouse.wheel(0, -250); await nextFrame(page);
   assert.equal(await page.getByRole('button', { name: 'Zoom out', exact: true }).isEnabled(), true);
   assert.ok((await drawerPoint(page, 0)).x < start.x - 100, 'Wheel zoom must enlarge the desk');
@@ -244,10 +312,18 @@ test('wheel, buttons and keyboard zoom are bounded and Reset view restores the c
   await page.screenshot({ path: 'test-results/zoom-carving.png' });
   await page.getByRole('button', { name: 'Reset view' }).click(); await nextFrame(page);
   assert.deepEqual(await drawerPoint(page, 0), start);
-  assert.equal(await page.getByRole('button', { name: 'Zoom out', exact: true }).isDisabled(), true);
+  assert.ok(await page.locator('#zoom-out').isEnabled(), 'The desk view can pull back to reveal the room');
   await page.locator('#desk').focus();
+  for (let i = 0; i < 5; i++) await page.keyboard.press('-');
+  await nextFrame(page);
+  const distant = await drawerPoint(page, 0);
+  const distantSpan = (await drawerPoint(page, 2)).x - distant.x;
+  assert.ok(Math.abs(distantSpan / initialSpan - .44) < .001, 'Zoom scales the space between the two outer drawer knobs');
+  assert.ok(await page.locator('#zoom-out').isDisabled());
   await page.keyboard.press('-'); await nextFrame(page);
-  assert.deepEqual(await drawerPoint(page, 0), start, 'Zoom cannot go below the original framing');
+  assert.deepEqual(await drawerPoint(page, 0), distant, 'The room view has a lower zoom limit');
+  await page.keyboard.press('Home'); await nextFrame(page);
+  assert.deepEqual(await drawerPoint(page, 0), start);
   await page.close();
 });
 
@@ -362,11 +438,12 @@ test('portrait layout supports touch inspection, keyboard recentering, and both 
   const openKnob = await drawerPoint(page, 1);
   await page.touchscreen.tap(openKnob.x, openKnob.y); await nextFrame(page);
   assert.equal(await page.locator('.drawer-hotspot').nth(1).getAttribute('aria-expanded'), 'false');
+  const diameter = (await page.locator('#pupitre-globe').boundingBox()).width;
   await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 135, y: 420, id: 0 }, { x: 255, y: 420, id: 1 }] });
   await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 55, y: 420, id: 0 }, { x: 335, y: 420, id: 1 }] });
   await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   await nextFrame(page);
-  assert.equal(await page.getByRole('button', { name: 'Zoom out', exact: true }).isEnabled(), true, 'Pinching apart must zoom into the desk');
+  assert.ok((await page.locator('#pupitre-globe').boundingBox()).width > diameter * 2, 'Pinching apart must zoom into the desk');
   assert.deepEqual(await page.locator('.drawer-hotspot').evaluateAll(buttons => buttons.map(button => button.getAttribute('aria-expanded'))), ['false', 'false', 'false'], 'Pinching must not open drawers');
   await page.getByRole('button', { name: 'Reset view' }).tap(); await nextFrame(page);
   assert.deepEqual(await drawerPoint(page, 1), centreKnob);
@@ -408,7 +485,7 @@ test('browsers without WebGL show the matching still desk', async () => {
     return { width: image.naturalWidth, source: image.currentSrc };
   });
   assert.ok(still.width > 0);
-  assert.match(still.source, /desk-still-portrait\.webp\?v=gazette-5$/);
+  assert.match(still.source, /desk-still-portrait\.webp\?v=casement-3$/);
   assert.equal(await page.locator('.desk-controls').isVisible(), false);
   assert.equal(await page.locator('#drawer-controls').isVisible(), false);
   assert.equal(await page.locator('#book-controls').isVisible(), false);
@@ -418,7 +495,7 @@ test('browsers without WebGL show the matching still desk', async () => {
   await page.waitForFunction(() => document.querySelector('#desk-fallback img').currentSrc.includes('desk-still-wide.webp'));
   assert.match(await page.locator('#desk-fallback img').evaluate(async image => {
     await image.decode(); return image.currentSrc;
-  }), /desk-still-wide\.webp\?v=gazette-5$/);
+  }), /desk-still-wide\.webp\?v=casement-3$/);
   await page.screenshot({ path: 'test-results/fallback-wide.png' });
   await page.close();
 });
@@ -427,7 +504,9 @@ test('browsers without WebGL show the matching still desk', async () => {
 test('Gazette unfolds on the desk, reads separately, and switches dated issues without losing a failed load', async () => {
   const page = await browser.newPage({ viewport: { width: 1440, height: 1000 }, reducedMotion: 'reduce' });
   const errors = []; page.on('pageerror', error => errors.push(error.message));
-  const original = await readFile('public/gazette/issues/2026-10-29.txt', 'utf8');
+  const original = (await readFile('public/gazette/template.txt', 'utf8'))
+    .replace('date: YYYY-MM-DD', 'date: 2026-10-29').replace(/^byline:$/m, 'byline: A correspondent');
+  await page.route('**/gazette/issues/2026-10-29.txt', route => route.fulfill({ body: original, contentType: 'text/plain' }));
   const older = original.replaceAll('2026-10-29', '2026-10-28').replace(/\[article-1\]\ntitle:[^\n]*\n(?:subtitle:[^\n]*\n)?byline:[^\n]*\n/,
     '[article-1]\ntitle: An archived letter\nsubtitle: From the reading room\nbyline: A reader\n\n' + 'An entirely editable newspaper article. '.repeat(160) + '\n\n');
   await page.route('**/gazette/index.json', route => route.fulfill({json: [
@@ -517,7 +596,7 @@ test('touch unfolds the loose Gazette, enters reading only with its control, and
   await page.locator('#gazette-archive.has-metal-frame').waitFor();
   await page.screenshot({path: 'test-results/gazette-archive-mobile.png'});
   assert.equal(await page.locator('#gazette-archive').evaluate(dialog => dialog.scrollWidth <= dialog.clientWidth), true);
-  await page.getByRole('button', {name: '29 October 2026', exact: true}).tap();
+  await page.locator('#gazette-dates button').first().tap();
   await page.getByRole('button', {name: 'Return to desk', exact: true}).tap();
   await page.locator('#room[data-gazette-reading="false"]').waitFor();
   await page.getByRole('button', {name: 'Fold Gazette', exact: true}).tap();
@@ -534,7 +613,7 @@ test('the Gazette date archive and readable sections work without WebGL', async 
   });
   await page.goto(baseURL); await page.locator('#room.is-fallback').waitFor();
   await page.getByRole('button', {name: 'Browse Gazette by date'}).click();
-  await page.getByRole('button', {name: '29 October 2026', exact: true}).click();
+  await page.locator('#gazette-dates button').first().click();
   await page.locator('#gazette-fallback-text h3').first().waitFor();
   assert.equal(await page.locator('#gazette-fallback-text h3').count(), 6);
   assert.equal(await page.locator('#gazette-archive').evaluate(dialog => dialog.classList.contains('has-metal-frame')), false);
@@ -625,7 +704,7 @@ test('the Pupitre globe opens one tab and shows the matching app screenshot on c
   await page.goto(baseURL); await page.locator('#room.is-ready').waitFor({ timeout: startupTimeout }); await nextFrame(page);
   const link = page.getByRole('link', { name: /Pupitre snow globe/ }), info = page.locator('#pupitre-info');
   const globe = await link.boundingBox(), x = globe.x + globe.width / 2, y = globe.y + globe.height / 2;
-  assert.ok(x > 1000 && Math.abs(globe.width - 97) < 2, 'The globe stays small in the right corner');
+  assert.ok(x > 900 && Math.abs(globe.width - 73) < 2, 'The globe stays small in the right corner');
   await page.screenshot({ path: 'test-results/pupitre-desktop.png' });
   await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x - 18, y); await page.mouse.up();
   assert.equal(await info.isVisible(), false);
@@ -642,7 +721,10 @@ test('the Pupitre globe opens one tab and shows the matching app screenshot on c
     assert.equal(await info.locator('a').getAttribute('href'), url);
     assert.ok(await info.evaluate(d => d.scrollWidth <= d.clientWidth && document.fonts.check('19px "Archive Pica"')));
   }
-  await open(() => page.mouse.click(x, y));
+  await nextFrame(page);
+  const rotated = await link.boundingBox();
+  assert.ok(Math.hypot(rotated.x - globe.x, rotated.y - globe.y) > 5, 'A drag over the globe changes the viewing angle');
+  await open(() => page.mouse.click(rotated.x + rotated.width / 2, rotated.y + rotated.height / 2));
   await page.screenshot({ path: 'test-results/pupitre-info.png' });
   await page.keyboard.press('Escape'); await info.waitFor({ state: 'hidden' });
   await page.locator('#light-toggle').click();
@@ -652,9 +734,12 @@ test('the Pupitre globe opens one tab and shows the matching app screenshot on c
   assert.equal(await link.evaluate(a => a === document.activeElement), true);
 
   await page.locator('#light-toggle').click();
+  // The desktop drag deliberately persists across resizes. Use the original
+  // composition to check the compact layout and its touch target.
+  await page.locator('#view-reset').click();
   await page.setViewportSize({ width: 390, height: 844 }); await nextFrame(page);
   const phone = await link.boundingBox();
-  assert.ok(Math.abs(phone.width - 55) < 2 && phone.x > 300 && phone.y > 0 && phone.x + phone.width < 390);
+  assert.ok(Math.abs(phone.width - 50) < 2 && phone.x > 300 && phone.y > 0 && phone.x + phone.width < 390);
   await page.screenshot({ path: 'test-results/pupitre-phone.png' });
   await open(() => page.touchscreen.tap(phone.x + phone.width / 2, phone.y + phone.height * .84));
   await page.screenshot({ path: 'test-results/pupitre-phone-info.png' });
@@ -678,7 +763,7 @@ test('the still Pupitre globe and its description work without WebGL', async () 
   await page.context().route(url, route => route.fulfill({ body: 'Pupitre' }));
   await page.goto(baseURL); await page.locator('#room.is-fallback').waitFor();
   const link = page.locator('#pupitre-globe');
-  assert.ok(Math.abs((await link.boundingBox()).width - 55) < 2, 'The fallback matches the physical globe');
+  assert.ok(Math.abs((await link.boundingBox()).width - 50) < 2, 'The fallback matches the physical globe');
   assert.match(await link.evaluate(a => getComputedStyle(a, '::before').backgroundImage), /pupitre-desk\.webp/);
   const [tab] = await Promise.all([page.waitForEvent('popup'), link.tap()]);
   await tab.waitForURL(url); await tab.close();

@@ -80,12 +80,12 @@ button:focus-visible { outline: 2px solid #947039; outline-offset: 5px; border-r
    so that object-fit cropping never takes the link off the side of a phone. */
 #room { container-type: size; }
 #pupitre-globe {
-  --corner: clamp(54px, 13.7cqh, 20cqw);
-  --size: calc(.8 * var(--corner));
+  /* Match the projected sphere in each capture, including object-fit cropping. */
+  --photo-height: max(100cqh, 69.4444cqw);
+  --size: calc(var(--photo-height) * .0852);
   position: absolute; z-index: 2; width: var(--size); aspect-ratio: 5 / 6;
-  left: min(calc(100% - var(--corner) * .62), calc(50% + 43.94cqh));
-  /* Anchor the foot on the tabletop as the globe height changes. */
-  top: calc(53.15% - var(--size) * .289);
+  left: min(calc(100% - var(--size) * .63), calc(50% + var(--photo-height) * .348));
+  top: calc(50% - var(--photo-height) * .1357);
   transform: translate(-50%, -50%); border-radius: 50% 50% 39% 39%;
   -webkit-tap-highlight-color: transparent;
 }
@@ -96,12 +96,17 @@ button:focus-visible { outline: 2px solid #947039; outline-offset: 5px; border-r
 #room:not(.is-ready) #pupitre-globe::before {
   /* Extra room for the shadow beyond the clickable silhouette. */
   content: ''; position: absolute; left: -25%; top: -25%; width: 200%; height: 150%;
-  pointer-events: none; background: url('/materials/pupitre-desk.webp') center / 100% 100% no-repeat;
+  pointer-events: none; background: url('/materials/pupitre-desk.webp?v=casement-3') center / 100% 100% no-repeat;
 }
-@media (max-aspect-ratio: 3/4) {
+@media (min-aspect-ratio: 3/2) {
+  #pupitre-globe { --photo-height: max(100cqh, 42.1875cqw); }
+}
+@media (max-aspect-ratio: 6/7) {
   #pupitre-globe {
-    --corner: clamp(6.4cqh, 50cqw - 15cqh, 11cqh); top: calc(19% - var(--size) * .289);
-    left: min(calc(100% - var(--corner) * .5 - 1.4cqh), calc(50% + 27cqh));
+    --photo-height: max(100cqh, 133.3333cqw);
+    --size: min(calc(var(--photo-height) * .0593), 14cqw);
+    left: min(calc(100% - var(--size) * .96), calc(50% + var(--photo-height) * .169));
+    top: calc(50% - var(--photo-height) * .20 - var(--size) * .34);
   }
 }
 .is-ready #pupitre-globe {

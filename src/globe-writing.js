@@ -67,9 +67,9 @@ export function drawerFronts(desk, m) {
   // support each bowed handle and a separate escutcheon sits in the centre.
   for (const x of [-.254, 0, .254]) {
     const drawer = group(desk, x, .357, .18);
-    box(drawer, m.cherry, .234, .092, .021, 0, 0, 0, .008);
-    box(drawer, m.ebony, .207, .066, .008, 0, 0, .011, .004);
-    box(drawer, m.walnut, .194, .055, .013, 0, 0, .015, .005);
+    box(drawer, m.enamel, .234, .092, .021, 0, 0, 0, .008);
+    box(drawer, m.recess, .207, .066, .008, 0, 0, .011, .004);
+    box(drawer, m.ivory, .194, .055, .013, 0, 0, .015, .005);
     if (!x) {
       bead(drawer, m.gilt, 0, 0, .022, .026, .023, .005);
       bead(drawer, m.ebony, 0, .004, .029, .007, .009, .003);

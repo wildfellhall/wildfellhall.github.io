@@ -44,10 +44,9 @@ try {
     headless: true,
     args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
   });
-  // Capture portrait at the picture source's widest aspect ratio. object-fit:
-  // cover then crops its sides like the orthographic camera on narrower phones.
-  // The wide camera preserves vertical room for the feet, so it needs its own
-  // still rather than cropping the feet off the standard landscape image.
+  // Capture the compact tabletop at the 3:4 camera breakpoint. object-fit:
+  // cover then crops the sides around the writing surface on narrower phones.
+  // Keep the entire window, feet and rug in frame on wide displays.
   for (const [name, width, height, deviceScaleFactor] of [['desk-still', 1440, 1000, 1], ['desk-still-portrait', 630, 840, 2], ['desk-still-wide', 2560, 1080, 1]]) {
     if (globeOnly && name !== 'desk-still') continue;
     const options = { viewport: { width, height }, deviceScaleFactor: globeOnly ? 1.5 : deviceScaleFactor, reducedMotion: 'reduce' };

@@ -69,7 +69,15 @@ export async function createDesk(renderer) {
 
   // Hollow drawer bays, a back board and separate runners let the actual
   // wooden boxes slide out from beneath the top.
-  block(14.48, 1.28, .16, 0, -.98, -3.13, recess);
+  block(14.48, 1.28, .16, 0, -.98, -3.13, paint);
+  // The writing table is freestanding. Fielded panels close off the
+  // drawer bays at the back, with no handles on this elevation.
+  for (const x of [-4.82, 0, 4.82]) {
+    const w = x === 0 ? 4.8 : 4.43;
+    block(w, 1.08, .085, x, -.98, -3.235, edge, .042);
+    block(w - .12, .97, .082, x, -.98, -3.275, paint, .04);
+    block(w - .24, .83, .048, x, -.98, -3.304, panel, .023);
+  }
   block(14.60, .10, 6.54, 0, -.36, 0, edge);
   block(14.52, .12, 6.50, 0, -1.61, 0, paint);
   for (const x of [-2.43, 2.43]) block(.14, 1.16, 6.25, x, -.98, 0, recess, .02);
@@ -104,7 +112,9 @@ export async function createDesk(renderer) {
   apron.bezierCurveTo(-1.01, -2.36, -1.65, -1.75, -3.22, -1.78);
   apron.bezierCurveTo(-4.2, -2.22, -5.25, -2.09, -6.15, -1.95);
   apron.bezierCurveTo(-6.8, -2.33, -7.2, -2.22, -7.23, -1.50);
-  mesh(new THREE.ExtrudeGeometry(apron, { depth: .16, bevelEnabled: true, bevelSize: .045, bevelThickness: .035, bevelSegments: 3, curveSegments: 20 }), paint, 0, 0, 3.17);
+  const scallops = new THREE.ExtrudeGeometry(apron, { depth: .16, bevelEnabled: true, bevelSize: .045, bevelThickness: .035, bevelSegments: 3, curveSegments: 20 });
+  mesh(scallops, paint, 0, 0, 3.17);
+  mesh(scallops.clone(), paint, 0, 0, -3.17).rotation.y = Math.PI;
   for (const side of [-1, 1]) {
     block(.20, 1.23, 6.40, side * 7.12, -.98, 0, panel);
     const sideApron = new THREE.Shape();
@@ -190,28 +200,4 @@ export function createEnvironment(renderer, scene) {
   const result = generator.fromScene(room, .08);
   scene.environment = result.texture; scene.environmentIntensity = .20;
   room.dispose(); generator.dispose(); return result;
-}
-
-export function createFloor() {
-  const canvas = document.createElement('canvas'); canvas.width = 1024; canvas.height = 1024;
-  const ctx = canvas.getContext('2d');
-  ctx.fillStyle = '#a68d70'; ctx.fillRect(0, 0, 1024, 1024);
-  let seed = 1847; const random = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; };
-  for (let plank = 0; plank < 8; plank++) {
-    const tint = 145 + random() * 15;
-    ctx.fillStyle = `rgb(${tint + 16} ${tint - 2} ${tint - 26})`; ctx.fillRect(plank * 128, 0, 128, 1024);
-    ctx.fillStyle = '#4d3d2e40'; ctx.fillRect(plank * 128, 0, 1.8, 1024);
-    for (let i = 0; i < 75; i++) {
-      const x = plank * 128 + random() * 128;
-      ctx.strokeStyle = `rgba(62,43,25,${.008 + random() * .035})`; ctx.lineWidth = .3 + random() * 1.4;
-      ctx.beginPath(); ctx.moveTo(x, 0); ctx.bezierCurveTo(x + 12, 260, x - 8, 730, x + 4, 1024); ctx.stroke();
-    }
-    const seam = (plank % 3) * 330 + 120;
-    ctx.fillStyle = '#4d3d2e35'; ctx.fillRect(plank * 128, seam, 128, 1.5);
-  }
-  const map = new THREE.CanvasTexture(canvas); map.colorSpace = THREE.SRGBColorSpace;
-  map.wrapS = map.wrapT = THREE.RepeatWrapping; map.repeat.set(60, 60); map.anisotropy = 8;
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(1000, 1000), new THREE.MeshStandardMaterial({ map, color: '#b1a18d', roughness: .88 }));
-  floor.rotation.x = -Math.PI / 2; floor.position.y = DESK.floorY; floor.receiveShadow = true;
-  return floor;
 }

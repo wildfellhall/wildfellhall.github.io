@@ -1,8 +1,7 @@
 import * as THREE from 'three';
+import { createDeskOrbit, frameCamera, frameSize, overviewHeight, projectedScale } from './desk-camera.js';
 import { connectArchive } from './gazette.js';
 
-// The camera stays square to the furniture. Inspection moves within its image
-// plane, so dragging and zooming cannot tip the desk relative to the carpet.
 export function createDeskInteraction({ canvas, room, camera, desk, book, gazette, globe, status, invalidate, resetView }) {
   const zoomIn = document.querySelector('#zoom-in'), zoomOut = document.querySelector('#zoom-out');
   const globeLink = document.querySelector('#pupitre-globe');
@@ -25,6 +24,7 @@ export function createDeskInteraction({ canvas, room, camera, desk, book, gazett
   const newspaperIcon = '<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" aria-hidden="true"><path d="M6 5h20v23H6ZM9 9h14M9 12h14M9 16h6v8H9ZM18 16h5m-5 4h5m-5 4h5"/></svg>';
   let toolbarPublication = 'book';
   const bookButtons = [...bookControls.querySelectorAll('button')];
+  const orbit = createDeskOrbit();
   const pan = new THREE.Vector2(), pointers = new Map(), raycaster = new THREE.Raycaster();
   // The glass encloses the whole study, so no inner joinery needs picking.
   raycaster.layers.enable(globe.glassLayer);
@@ -41,16 +41,27 @@ export function createDeskInteraction({ canvas, room, camera, desk, book, gazett
   let zoom = 1, gesture = null, enabled = false, focusedDrawer = null, focusedBook = null;
   let lastBookPhase = 'closed', lastBookPage = 0;
   let reading = false, deskView = null, ownedFullscreen = false, pendingTap = 0, lastTap = null;
-  const MIN_ZOOM = 1, MAX_ZOOM = 2.8;
+  const MAX_ZOOM = 2.8;
+  // The full desk is the starting composition. Pulling back reveals the
+  // room, with extra travel on phones. Readers stop at a fitted spread.
+  const minimumZoom = () => reading ? 1 : THREE.MathUtils.clamp(.39 * camera.aspect, .14, .44);
+  function updateZoomControls() {
+    zoomIn.disabled = zoom >= MAX_ZOOM - .001;
+    zoomOut.disabled = zoom <= minimumZoom() + .001;
+  }
   const size = () => canvas.getBoundingClientRect();
-  const visible = () => new THREE.Vector2((camera.right - camera.left) / camera.zoom, (camera.top - camera.bottom) / camera.zoom);
+  const visible = () => frameSize(camera);
   function limits() {
     if (reading) {
       const view = visible();
       return new THREE.Vector2(Math.max(0, (readingObject().width - view.x) / 2 + .12), Math.max(0, (readingObject().depth - view.y) / 2 + .12));
     }
     const view = visible(), cropped = 8.1 - view.x / 2;
-    return new THREE.Vector2(cropped > 0 ? Math.min(6.6, cropped + 1.2) : 0, Math.max(0, 6.1 - view.y / 2));
+    // Allow the lens to follow a desk object from the first zoom step.
+    // On wide screens the desk can still fit entirely inside a zoomed frame.
+    const travel = 1 - 1 / zoom;
+    const horizontal = Math.max(2.8, 8.1 * travel, cropped + 1.2);
+    return new THREE.Vector2(Math.min(6.6, horizontal), Math.max(2.6, 7.5 * travel, 7.5 - view.y / 2));
   }
   function clampPan() {
     const limit = limits();
@@ -59,20 +70,22 @@ export function createDeskInteraction({ canvas, room, camera, desk, book, gazett
   }
   function setZoom(value, anchor) {
     if (!enabled) return;
-    const next = THREE.MathUtils.clamp(value, MIN_ZOOM, MAX_ZOOM), rect = size(), before = visible();
+    const next = THREE.MathUtils.clamp(value, minimumZoom(), MAX_ZOOM), rect = size(), before = visible();
     const ratio = next / zoom;
     // Keep the point under the mouse or pinch midpoint stationary.
-    if (anchor) {
+    if (next < 1 && next < zoom) {
+      // Pull back towards the centre of the room even from a close-up.
+      pan.multiplyScalar((next - minimumZoom()) / (zoom - minimumZoom()));
+    } else if (anchor) {
       pan.x += ((anchor.x - rect.left) / rect.width - .5) * before.x * (1 - 1 / ratio);
       pan.y += (.5 - (anchor.y - rect.top) / rect.height) * before.y * (1 - 1 / ratio);
     }
     camera.zoom *= ratio; zoom = next;
     clampPan(); invalidate();
-    zoomIn.disabled = zoom >= MAX_ZOOM - .001;
-    zoomOut.disabled = zoom <= MIN_ZOOM + .001;
+    updateZoomControls();
   }
   function reset() {
-    if (!reading) resetView();
+    if (!reading) { orbit.reset(); resetView(); }
     setZoom(1); pan.set(0, 0); invalidate();
   }
   function clearTap() {
@@ -89,7 +102,7 @@ export function createDeskInteraction({ canvas, room, camera, desk, book, gazett
     bookRead.setAttribute('aria-pressed', String(reading));
     bookRead.setAttribute('aria-label', reading ? 'Return to desk' : activePublication === 'gazette' ? 'Read Gazette full screen' : 'Read book full screen');
     viewReset.setAttribute('aria-label', reading ? `Fit ${reader === 'gazette' ? 'Gazette' : 'book'} to screen` : 'Reset view');
-    zoomIn.disabled = zoom >= MAX_ZOOM - .001; zoomOut.disabled = zoom <= MIN_ZOOM + .001;
+    updateZoomControls();
   }
   function leaveReading() {
     if (!reading) return;
@@ -204,6 +217,8 @@ export function createDeskInteraction({ canvas, room, camera, desk, book, gazett
   zoomIn.addEventListener('click', () => setZoom(zoom * 1.25));
   zoomOut.addEventListener('click', () => setZoom(zoom / 1.25));
   viewReset.addEventListener('click', reset);
+  viewToggle.addEventListener('click', () => { orbit.reset(); pan.set(0, 0); });
+  canvas.addEventListener('contextmenu', event => { if (enabled) event.preventDefault(); });
   canvas.addEventListener('wheel', event => {
     if (!enabled) return;
     event.preventDefault();
@@ -217,17 +232,23 @@ export function createDeskInteraction({ canvas, room, camera, desk, book, gazett
       span: Math.hypot(points[0].x - points[1].x, points[0].y - points[1].y) };
   }
   canvas.addEventListener('pointerdown', event => {
-    if (!enabled || event.button !== 0) return;
+    if (!enabled || event.button < 0 || event.button > 2) return;
+    if (event.button !== 0) event.preventDefault();
     pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
     canvas.setPointerCapture(event.pointerId);
     const multi = pointers.size > 1;
-    const doubleTap = !multi && lastTap && event.timeStamp - lastTap.time < 340 &&
+    const mode = event.button === 1 ? 'zoom' :
+      multi || event.button === 2 || event.shiftKey || reading ? 'pan' : 'orbit';
+    const primary = event.button === 0 && !multi && !event.shiftKey;
+    const doubleTap = primary && lastTap && event.timeStamp - lastTap.time < 340 &&
       Math.hypot(event.clientX - lastTap.x, event.clientY - lastTap.y) < 28;
     // Cancel the first page tap on the second press, before a slow rendered
     // frame or a held finger can let the single-tap timer turn that page.
     if (doubleTap) clearTimeout(pendingTap);
-    if (multi) clearTap();
-    gesture = { previous: midpoint(), start: midpoint(), moved: multi, doubleTap, startedAt: event.timeStamp, target: multi ? null : hitTarget(event) };
+    if (!primary) clearTap();
+    const start = midpoint();
+    gesture = { mode, previous: start, start, moved: !primary, doubleTap, startedAt: event.timeStamp,
+      target: primary ? hitTarget(event) : null };
   });
   canvas.addEventListener('pointermove', event => {
     if (!enabled) return;
@@ -241,11 +262,20 @@ export function createDeskInteraction({ canvas, room, camera, desk, book, gazett
     if (!gesture.moved && Math.hypot(point.x - gesture.start.x, point.y - gesture.start.y) < 6) return;
     gesture.moved = true;
     clearTap();
-    const rect = size(), view = visible();
-    pan.x -= (point.x - previous.x) / rect.width * view.x;
-    pan.y += (point.y - previous.y) / rect.height * view.y;
-    if (point.span > 0 && previous.span > 0) setZoom(zoom * point.span / previous.span, point);
-    clampPan(); gesture.previous = point;
+    const rect = size(), dx = point.x - previous.x, dy = point.y - previous.y;
+    if (gesture.mode === 'orbit') {
+      const speed = 2 * Math.PI / Math.max(540, rect.height);
+      orbit.rotate(-dx * speed, -dy * speed * .7);
+    } else if (gesture.mode === 'zoom') {
+      setZoom(zoom * Math.exp(-dy * .008), gesture.start);
+    } else {
+      const view = visible();
+      pan.x -= dx / rect.width * view.x;
+      pan.y += dy / rect.height * view.y;
+      if (point.span > 0 && previous.span > 0) setZoom(zoom * point.span / previous.span, point);
+      clampPan();
+    }
+    gesture.previous = point;
     room.classList.add('is-dragging'); invalidate();
   });
   function release(event, cancelled = false) {
@@ -254,7 +284,7 @@ export function createDeskInteraction({ canvas, room, camera, desk, book, gazett
     const { target, doubleTap, startedAt } = gesture;
     pointers.delete(event.pointerId);
     if (canvas.hasPointerCapture(event.pointerId)) canvas.releasePointerCapture(event.pointerId);
-    if (pointers.size) gesture = { previous: midpoint(), start: midpoint(), moved: true, target: null };
+    if (pointers.size) gesture = { mode: 'pan', previous: midpoint(), start: midpoint(), moved: true, target: null };
     else { gesture = null; room.classList.remove('is-dragging'); }
     if (click && target && hitTarget(event) === target) {
       if (target.startsWith('book:')) {
@@ -276,7 +306,7 @@ export function createDeskInteraction({ canvas, room, camera, desk, book, gazett
   }
   canvas.addEventListener('pointerup', event => release(event));
   canvas.addEventListener('dblclick', event => {
-    if (!enabled || !hitTarget(event)?.startsWith('book:')) return;
+    if (!enabled || !lastTap || !hitTarget(event)?.startsWith('book:')) return;
     event.preventDefault(); clearTap(); enterReading();
   });
   canvas.addEventListener('pointercancel', event => release(event, true));
@@ -297,7 +327,14 @@ export function createDeskInteraction({ canvas, room, camera, desk, book, gazett
     event.preventDefault();
     if (event.key === 'Home') reset();
     else if (['+', '=', '-'].includes(event.key)) setZoom(zoom * (event.key === '-' ? 1 / 1.25 : 1.25));
-    else {
+    else if (!reading && !event.shiftKey) {
+      const step = Math.PI / 18;
+      if (event.key === 'ArrowLeft') orbit.rotate(-step, 0);
+      if (event.key === 'ArrowRight') orbit.rotate(step, 0);
+      if (event.key === 'ArrowUp') orbit.rotate(0, -step);
+      if (event.key === 'ArrowDown') orbit.rotate(0, step);
+      invalidate();
+    } else {
       if (event.key === 'ArrowLeft') pan.x -= .9;
       if (event.key === 'ArrowRight') pan.x += .9;
       if (event.key === 'ArrowUp') pan.y += .9;
@@ -319,14 +356,14 @@ export function createDeskInteraction({ canvas, room, camera, desk, book, gazett
         room.classList.remove('is-dragging', 'is-drawer-hover');
       }
     },
-    applyCamera(target, direction, detail) {
+    applyCamera(target, direction, height, aspect, detail) {
       if (reading) {
-        const rect = size(), aspect = rect.width / rect.height;
+        const rect = size();
         const usableHeight = Math.max(.55, 1 - 140 / rect.height);
         const object = readingObject();
         const viewHeight = Math.max(object.depth / usableHeight, object.width / (aspect * .90));
-        camera.left = -viewHeight * aspect / 2; camera.right = -camera.left;
-        camera.top = viewHeight / 2; camera.bottom = -camera.top; camera.zoom = zoom;
+        frameCamera(camera, viewHeight, aspect);
+        camera.clearViewOffset(); camera.zoom = zoom;
         direction.set(0, 1, 0);
         const up = new THREE.Vector3(0, 0, -1).applyQuaternion(object.group.quaternion);
         const right = new THREE.Vector3(1, 0, 0).applyQuaternion(object.group.quaternion);
@@ -341,29 +378,38 @@ export function createDeskInteraction({ canvas, room, camera, desk, book, gazett
         room.classList.toggle('is-pannable', limits().lengthSq() > .01);
         return;
       }
+      orbit.apply(direction);
+      if (focusedDrawer !== null && (direction.z < .4 || direction.y > .9)) {
+        // Bring the knobs back into view for keyboard users looking at
+        // the rear panels or straight down through the desktop.
+        orbit.faceDrawers();
+        orbit.apply(direction);
+      }
+      const fitted = overviewHeight(camera, target, direction, height);
+      frameCamera(camera, THREE.MathUtils.lerp(fitted, height, detail), aspect);
       camera.up.set(0, 1, 0);
-      camera.zoom = zoom * (1 + detail * .14); clampPan();
-      const up = new THREE.Vector3(0, direction.z, -direction.y);
-      if (focusedGlobe) {
-        const relative = globe.anchor().sub(target), view = visible();
-        if (Math.abs(relative.x - pan.x) > view.x * .40) pan.x = relative.x;
-        if (Math.abs(relative.dot(up) - pan.y) > view.y * .36) pan.y = relative.dot(up);
-        focusedGlobe = false; clampPan();
+      zoom = Math.max(minimumZoom(), zoom);
+      updateZoomControls();
+      camera.zoom = zoom; clampPan();
+      const view = visible();
+      const right = new THREE.Vector3().crossVectors(camera.up, direction).normalize();
+      const up = new THREE.Vector3().crossVectors(direction, right);
+      // Project anchors onto the focus plane before measuring their distance
+      // to an edge. A drawer knob is considerably nearer than a book spine.
+      function reveal(point, marginX, marginY) {
+        const relative = point.sub(target);
+        const scale = camera.focus / (camera.focus - relative.dot(direction));
+        const x = relative.dot(right) * scale, y = relative.dot(up) * scale;
+        if (Math.abs(x - pan.x) > view.x * marginX) pan.x = x;
+        if (Math.abs(y - pan.y) > view.y * marginY) pan.y = y;
+        clampPan();
       }
-      if (focusedDrawer !== null) {
-        const relative = anchorFor(focusedDrawer).sub(target), view = visible();
-        if (Math.abs(relative.x - pan.x) > view.x * .425) pan.x = relative.x;
-        if (Math.abs(relative.dot(up) - pan.y) > view.y * .40) pan.y = relative.dot(up);
-        focusedDrawer = null; clampPan();
-      }
-      if (focusedBook !== null) {
-        const relative = book.anchor(focusedBook).sub(target), view = visible();
-        if (Math.abs(relative.x - pan.x) > view.x * .425) pan.x = relative.x;
-        if (Math.abs(relative.dot(up) - pan.y) > view.y * .40) pan.y = relative.dot(up);
-        focusedBook = null; clampPan();
-      }
-      target.x += pan.x;
-      target.addScaledVector(up, pan.y);
+      if (focusedGlobe) { reveal(globe.anchor(), .40, .36); focusedGlobe = false; }
+      if (focusedDrawer !== null) { reveal(anchorFor(focusedDrawer), .425, .40); focusedDrawer = null; }
+      if (focusedBook !== null) { reveal(book.anchor(focusedBook), .425, .40); focusedBook = null; }
+      // Shift the sensor so the point under a pinch or wheel stays fixed
+      // at every depth, even where the desk meets the background.
+      camera.setViewOffset(view.x, view.y, pan.x, -pan.y, view.x, view.y);
       room.classList.toggle('is-pannable', limits().lengthSq() > .01);
     },
     animateDrawers(delta, reducedMotion) {
@@ -388,8 +434,9 @@ export function createDeskInteraction({ canvas, room, camera, desk, book, gazett
         button.style.top = `${THREE.MathUtils.clamp((1 - point.y) * rect.height / 2, 26, rect.height - 26)}px`;
       });
       if (!reading) {
-        const point = globe.anchor().project(camera);
-        const diameter = 2 * globe.group.scale.x * rect.height / visible().y;
+        const point = globe.anchor();
+        const diameter = 2 * globe.group.scale.x * rect.height * projectedScale(camera, point);
+        point.project(camera);
         globeTouch.set((point.x + 1) * rect.width / 2, (1 - point.y) * rect.height / 2 + diameter * .095);
         globeLink.style.setProperty('--globe-x', `${THREE.MathUtils.clamp(globeTouch.x, 0, rect.width)}px`);
         globeLink.style.setProperty('--globe-y', `${globeTouch.y}px`);

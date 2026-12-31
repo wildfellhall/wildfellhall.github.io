@@ -18,7 +18,7 @@ function brush(c, random, count, length, width) {
 export function winterLandscape() {
   return paintedTexture(384, 512, (c, random) => {
     const sky = c.createLinearGradient(0, 0, 0, 330);
-    for (const [t, color] of [[0, '#162c45'], [.42, '#416888'], [.75, '#a4b7c2'], [1, '#fcc299']]) {
+    for (const [t, color] of [[0, '#666b94'], [.42, '#d38da4'], [.75, '#f6c2bf'], [1, '#ffdcac']]) {
       sky.addColorStop(t, color);
     }
     c.fillStyle = sky; c.fillRect(0, 0, 384, 512);
@@ -27,7 +27,7 @@ export function winterLandscape() {
     c.fillStyle = halo; c.fillRect(116, 80, 180, 180);
     c.fillStyle = '#ffefce'; c.beginPath(); c.arc(206, 170, 20, 0, tau); c.fill();
     for (let layer = 0; layer < 3; layer++) {
-      c.fillStyle = ['#8499a9', '#68859b', '#486a80'][layer];
+      c.fillStyle = ['#caa1b1', '#a288a5', '#746982'][layer];
       c.beginPath(); c.moveTo(0, 512);
       for (let x = 0; x <= 384; x += 4) {
         c.lineTo(x, 247 + layer * 19 - 15 * Math.sin(x * .03 + layer * 2) - 12 * random());
@@ -61,7 +61,7 @@ export function winterLandscape() {
       c.beginPath(); c.arc(random() * 384, random() * 440, .4 + random() ** 2 * 2.2, 0, tau); c.fill();
     }
     const shade = c.createRadialGradient(192, 213, 57, 192, 213, 233);
-    shade.addColorStop(0, '#1c223100'); shade.addColorStop(1, '#152031ce');
+    shade.addColorStop(0, '#1c223100'); shade.addColorStop(1, '#44263d88');
     c.fillStyle = shade; c.fillRect(0, 0, 384, 512);
   });
 }
@@ -119,9 +119,9 @@ export function bindVolume(geometry, w, h, index) {
 
 export function tooledLeather(m) {
   const leather = paintedTexture(512, 256, (c, random) => {
-    c.fillStyle = '#294f46'; c.fillRect(0, 0, 512, 256);
+    c.fillStyle = '#ca6487'; c.fillRect(0, 0, 512, 256);
     const shade = c.createRadialGradient(215, 124, 60, 256, 128, 268);
-    shade.addColorStop(0, '#6353331c'); shade.addColorStop(1, '#140f0ebf');
+    shade.addColorStop(0, '#f6b8c22a'); shade.addColorStop(1, '#631b4099');
     c.fillStyle = shade; c.fillRect(0, 0, 512, 256);
     c.strokeStyle = '#dbb579'; c.lineWidth = 3; c.strokeRect(9, 9, 494, 238);
     c.lineWidth = 1.8; c.strokeRect(15, 15, 482, 226);
@@ -158,11 +158,11 @@ function sprig(c, x, y, scale, angle) {
 
 export function roseSilk(m) {
   const map = paintedTexture(256, 512, (c, random) => {
-    c.fillStyle = '#d5818c'; c.fillRect(0, 0, 256, 512);
+    c.fillStyle = '#fa9cb8'; c.fillRect(0, 0, 256, 512);
     for (let col = 0; col < 4; col++) {
       const x = 32 + 64 * col;
-      c.fillStyle = '#ffcc9c44'; c.fillRect(x - 12, 0, 24, 512);
-      c.beginPath(); c.strokeStyle = '#ffd592a1'; c.lineWidth = 2.4;
+      c.fillStyle = '#ffdedd66'; c.fillRect(x - 12, 0, 24, 512);
+      c.beginPath(); c.strokeStyle = '#ffe9bcd9'; c.lineWidth = 2.4;
       for (let y = 0; y <= 512; y += 2) c.lineTo(x + 17 * Math.sin(y * tau / 128), y);
       c.stroke();
       for (let i = 0; i < 4; i++) {
@@ -174,7 +174,7 @@ export function roseSilk(m) {
     brush(c, random, 9200, 8, 1.3);
   });
   const fabric = m.rose.clone();
-  fabric.map = map; fabric.color.set('#f5e8df'); fabric.sheen = .42; fabric.roughness = .77;
+  fabric.map = map; fabric.color.set('#fffaff'); fabric.sheen = .42; fabric.roughness = .77;
   return fabric;
 }
 

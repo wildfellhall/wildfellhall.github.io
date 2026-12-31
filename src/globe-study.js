@@ -15,22 +15,22 @@ function windowAndDrapes(room, m) {
   const { position, uv } = pane.attributes;
   for (let i = 0; i < uv.count; i++) uv.setXY(i, .5 + position.getX(i) / .656, (position.getY(i) + .56) / 1.254);
   mesh(frame, pane, new THREE.MeshBasicMaterial({ map: winterLandscape(), color: new THREE.Color(1.24, 1.38, 1.56) }));
-  for (const [r, depth, finish, z] of [[.335, .038, m.walnut, .003], [.36, .011, m.brass, .025], [.313, .009, m.gilt, .029]]) {
+  for (const [r, depth, finish, z] of [[.335, .038, m.ivory, .003], [.36, .011, m.brass, .025], [.313, .009, m.gilt, .029]]) {
     mesh(frame, new THREE.TorusGeometry(r, depth, 10, 50, Math.PI), finish, 0, .365, z);
   }
   dusting(frame, m.snow, -.009, .365, 0, .31, .052, .041, u => Math.sqrt(.369 ** 2 - (.31 * u) ** 2));
-  for (const x of [-.108, .108]) box(frame, m.walnut, .018, .93, .028, x, -.1, .016, .004);
-  for (const y of [-.31, .035, .365]) box(frame, m.walnut, .66, .024, .033, 0, y, .018, .005);
+  for (const x of [-.108, .108]) box(frame, m.ivory, .018, .93, .028, x, -.1, .016, .004);
+  for (const y of [-.31, .035, .365]) box(frame, m.ivory, .66, .024, .033, 0, y, .018, .005);
   for (let i = -2; i <= 2; i++) {
     const a = i * Math.PI / 6;
     box(frame, m.brass, .013, .32, .017, .16 * Math.sin(a), .365 + .16 * Math.cos(a), .019).rotation.z = -a;
   }
   bead(frame, m.gilt, 0, .365, .038, .046, .046, .019);
-  box(frame, m.walnut, .73, .215, .045, 0, -.461, .033);
-  box(frame, m.cherry, .72, .046, .13, 0, -.35, .035, .009);
+  box(frame, m.ivory, .73, .215, .045, 0, -.461, .033);
+  box(frame, m.enamel, .72, .046, .13, 0, -.35, .035, .009);
   for (const x of [-.218, 0, .218]) {
-    box(frame, m.ebony, .196, .148, .029, x, -.463, .056, .005);
-    box(frame, m.walnut, .179, .128, .026, x, -.463, .064, .009);
+    box(frame, m.recess, .196, .148, .029, x, -.463, .056, .005);
+    box(frame, m.ivory, .179, .128, .026, x, -.463, .064, .009);
   }
 
   for (const side of [-1, 1]) {
@@ -60,15 +60,15 @@ function bookcases(room, m, random) {
   const pages = m.matte('#987855', { roughness: .72 });
   for (const side of [-1, 1]) {
     const shelf = group(room, side * .503, -.56, -.25, -side * .62);
-    box(shelf, m.ebony, .38, .978, .038, 0, .489, -.086);
+    box(shelf, m.recess, .38, .978, .038, 0, .489, -.086);
     for (const x of [-.184, .184]) {
-      box(shelf, m.walnut, .034, .976, .21, x, .488, 0, .004);
+      box(shelf, m.ivory, .034, .976, .21, x, .488, 0, .004);
       box(shelf, m.brass, .009, .934, .013, x, .487, .108, .004);
-      for (const y of [.07, .926]) box(shelf, m.cherry, .052, .045, .23, x, y, 0, .008);
+      for (const y of [.07, .926]) box(shelf, m.enamel, .052, .045, .23, x, y, 0, .008);
     }
     for (let row = 0; row < 4; row++) {
       const y = .032 + row * .227;
-      box(shelf, m.cherry, .36, .024, .206, 0, y, .002, .004);
+      box(shelf, m.enamel, .36, .024, .206, 0, y, .002, .004);
       const count = 5 + Math.floor(random() * 3);
       const widths = Array.from({ length: count }, () => .66 + random() * .65);
       const total = widths.reduce((sum, width) => sum + width);
@@ -86,13 +86,13 @@ function bookcases(room, m, random) {
         cursor += w;
       }
     }
-    for (const [y, width, finish] of [[.952, .412, m.cherry], [.977, .435, m.brass], [.998, .446, m.walnut]]) {
+    for (const [y, width, finish] of [[.952, .412, m.enamel], [.977, .435, m.brass], [.998, .446, m.ivory]]) {
       box(shelf, finish, width, .03, .247, 0, y, 0, .009);
     }
     dusting(shelf, m.snow, -.015 * side, 1.012, .064, .218, .044, .069);
     dusting(shelf, m.snow, .058 * side, 1.011, -.048, .173, .029, .079);
     // A broken pediment with an ormolu rosette above the bindings.
-    wire(shelf, m.cherry, [[-.186, 1, 0], [-.086, 1.027, 0], [0, 1.08, 0], [.086, 1.027, 0], [.186, 1, 0]], .021);
+    wire(shelf, m.enamel, [[-.186, 1, 0], [-.086, 1.027, 0], [0, 1.08, 0], [.086, 1.027, 0], [.186, 1, 0]], .021);
     bead(shelf, m.brass, 0, 1.048, .02, .039, .044, .018);
     for (const x of [-.16, .16]) bead(shelf, m.gilt, x, 1.038, 0, .023, .035, .023);
   }
@@ -101,14 +101,14 @@ function bookcases(room, m, random) {
 function writingDesk(room, m) {
   const desk = group(room, -.088, -.556, .057, -.18);
   for (const x of [-.335, .335]) for (const z of [-.135, .135]) {
-    turn(desk, m.walnut, [[.017, 0], [.025, .017], [.013, .053], [.023, .202], [.035, .239],
+    turn(desk, m.ivory, [[.017, 0], [.025, .017], [.013, .053], [.023, .202], [.035, .239],
       [.025, .258], [.036, .296], [.036, .36]], x, 0, z, 16);
     for (const y of [.03, .265]) bead(desk, m.brass, x, y, z, .024, .014, .024);
   }
-  box(desk, m.walnut, .777, .123, .346, 0, .356, 0, .011);
+  box(desk, m.ivory, .777, .123, .346, 0, .356, 0, .011);
   drawerFronts(desk, m);
   box(desk, m.brass, .817, .013, .406, 0, .416, 0, .006);
-  box(desk, m.cherry, .842, .045, .422, 0, .441, 0, .012);
+  box(desk, m.enamel, .842, .045, .422, 0, .441, 0, .012);
   box(desk, m.brass, .741, .003, .342, 0, .464, 0, .001);
   box(desk, tooledLeather(m), .724, .004, .325, 0, .465, 0, .002);
   journal(desk, m);
@@ -124,7 +124,7 @@ function writingDesk(room, m) {
   turn(cup, m.matte('#faf0e4', { roughness: .2 }), [[0, 0], [.052, 0], [.071, .014], [.066, .015], [0, .006]]);
   turn(cup, porcelain, [[.027, .005], [.025, .013], [.039, .029], [.044, .066], [.04, .066], [.038, .043]]);
   wire(cup, m.gilt, [[.039, .055, 0], [.071, .057, 0], [.065, .032, 0], [.033, .02, 0]], .005);
-  bead(cup, m.walnut, 0, .058, 0, .04, .002, .04);
+  bead(cup, m.ivory, 0, .058, 0, .04, .002, .04);
   mesh(cup, new THREE.TorusGeometry(.042, .002, 6, 24), m.gilt, 0, .066, 0).rotation.x = Math.PI / 2;
 
   const lamp = group(desk, -.285, .466, -.026);
@@ -163,9 +163,9 @@ function writingDesk(room, m) {
 function chair(room, m) {
   const chair = group(room, .397, -.559, .321, -.84);
   for (const x of [-.103, .103]) for (const z of [-.091, .091]) {
-    turn(chair, m.walnut, [[.014, 0], [.021, .016], [.012, .052], [.019, .174], [.027, .214]], x, 0, z, 12);
+    turn(chair, m.ivory, [[.014, 0], [.021, .016], [.012, .052], [.019, .174], [.027, .214]], x, 0, z, 12);
   }
-  box(chair, m.walnut, .311, .046, .28, 0, .212, 0, .021);
+  box(chair, m.ivory, .311, .046, .28, 0, .212, 0, .021);
   // Round the stitched cushion into a very soft rectangle. The cord sits
   // right on the seam of the two halves, including at the curved corners.
   const puff = new THREE.SphereGeometry(1, 40, 20);
@@ -183,14 +183,14 @@ function chair(room, m) {
     return [.159 * oval(Math.cos(a)), .263, .004 + .149 * oval(Math.sin(a))];
   }), .004, true);
   for (const side of [-1, 1]) {
-    wire(chair, m.cherry, [[side * .106, .202, -.092], [side * .122, .38, -.14],
+    wire(chair, m.enamel, [[side * .106, .202, -.092], [side * .122, .38, -.14],
       [side * .113, .514, -.172]], .018);
-    wire(chair, m.walnut, [[side * .132, .277, .092], [side * .161, .37, .095],
+    wire(chair, m.ivory, [[side * .132, .277, .092], [side * .161, .37, .095],
       [side * .159, .388, -.018], [side * .126, .401, -.148]], .015);
     bead(chair, m.rose, side * .157, .398, -.012, .024, .019, .095);
   }
   const back = group(chair, 0, .503, -.157); back.rotation.x = -.145;
-  bead(back, m.cherry, 0, 0, 0, .192, .236, .043);
+  bead(back, m.enamel, 0, 0, 0, .192, .236, .043);
   const buttons = [[0, 0], [-.072, .078], [.072, .078], [-.072, -.078], [.072, -.078]];
   const pad = new THREE.SphereGeometry(1, 52, 40);
   const front = pad.attributes.position;
@@ -219,7 +219,7 @@ function floor(room, m) {
   snowBed(room, m);
   const rug = paintedTexture(512, 512, (c, grain) => {
     c.save();
-    c.translate(256, 256); c.fillStyle = '#a34153'; c.fillRect(-256, -256, 512, 512);
+    c.translate(256, 256); c.fillStyle = '#df819d'; c.fillRect(-256, -256, 512, 512);
     for (const r of [13, 37, 41, 118, 128, 185, 191, 234, 241, 250]) {
       c.strokeStyle = '#f3ca8e'; c.lineWidth = r === 185 ? 5 : 2;
       c.beginPath(); c.arc(0, 0, r, 0, tau); c.stroke();
@@ -227,10 +227,10 @@ function floor(room, m) {
     for (let i = 0; i < 36; i++) {
       c.rotate(tau / 36);
       for (const side of [-1, 1]) {
-        c.fillStyle = '#e9c6a7'; c.beginPath(); c.ellipse(208, side * 8, 13, 5, side * .47, 0, tau); c.fill();
-        c.fillStyle = '#6c3a3e'; c.beginPath(); c.ellipse(158, side * 6, 22, 6, side * .4, 0, tau); c.fill();
+        c.fillStyle = '#fff0d4'; c.beginPath(); c.ellipse(208, side * 8, 13, 5, side * .47, 0, tau); c.fill();
+        c.fillStyle = '#a35271'; c.beginPath(); c.ellipse(158, side * 6, 22, 6, side * .4, 0, tau); c.fill();
       }
-      c.beginPath(); c.arc(221, 0, 7, 0, tau); c.fillStyle = '#e9af85'; c.fill();
+      c.beginPath(); c.arc(221, 0, 7, 0, tau); c.fillStyle = '#ffd1c3'; c.fill();
     }
     c.restore();
     for (let i = 0; i < 44000; i++) {
@@ -283,7 +283,20 @@ function winterSprigs(room, m, random) {
 
 export function createStudy(m) {
   const room = new THREE.Group(), random = randomSequence(271);
-  m = { ...m, brocade: roseSilk(m) };
+  // Thin coats of lead-white paint leave the grain under the enamel.
+  // Keep the dark polish on the plinth, book bindings and inkwell.
+  const wood = m.walnut.map.image;
+  const paint = paintedTexture(wood.width, wood.height, c => {
+    c.fillStyle = '#fffdfa'; c.fillRect(0, 0, wood.width, wood.height);
+    c.globalAlpha = .085; c.drawImage(wood, 0, 0);
+  });
+  paint.wrapS = paint.wrapT = THREE.RepeatWrapping;
+  const ivory = m.walnut.clone();
+  ivory.map = paint; ivory.color.set('#fffdfb'); ivory.bumpScale = .0012;
+  ivory.clearcoat = .18; ivory.clearcoatRoughness = .49;
+  const enamel = ivory.clone();
+  enamel.color.set('#ffffff'); enamel.clearcoat = .46;
+  m = { ...m, ivory, enamel, recess: m.matte('#cdb4ae'), brocade: roseSilk(m) };
   floor(room, m); windowAndDrapes(room, m); bookcases(room, m, random);
   writingDesk(room, m); chair(room, m); winterSprigs(room, m, random);
   dusting(room, m.snow, -.324, -.396, .428, .061, .018, .034);
@@ -294,7 +307,7 @@ export function createStudy(m) {
   // circular brass seat and the bookshelves clear the curved side walls.
   room.scale.set(.765, .795, .765);
   room.position.y = -.11;
-  const lamp = new THREE.PointLight('#ffb44c', .16, .84, 2);
+  const lamp = new THREE.PointLight('#ffd59f', .16, .84, 2);
   lamp.position.set(-.365, .179, -.02);
   // Low-intensity light scattered by the water around the tiny shade.
   const glow = paintedTexture(128, 128, c => {

@@ -72,7 +72,7 @@ export async function createGazette(surfaceY, maxTextureSize = 4096) {
     get page() { return opened ? page : 0; }, get pageCount() { return printing.pages.length; }, get loading() { return loading; },
     get phase() { return progress === (opened ? 1 : 0) ? opened ? 'open' : 'closed' : opened ? 'unfolding' : 'folding'; },
     place(viewWidth, portrait) {
-      group.position.x = portrait ? -1.35 : -Math.min(3.9, Math.max(1.25, viewWidth / 2 - 2.3));
+      group.position.x = portrait ? -1.53 : -Math.min(3.9, Math.max(1.25, viewWidth / 2 - 2.3));
       // Keep the two objects beside each other in the narrow portrait crop.
       // The loose tie sits below the sheet, clear of its unfolding path.
       group.position.z = portrait ? .50 : .25;

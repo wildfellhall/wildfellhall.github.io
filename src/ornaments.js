@@ -232,6 +232,20 @@ export function createCarvings(paint, edgePaint, patina, drawerGroups) {
     }
     geometry.computeVertexNormals();
   }
+  // Repeat the shell and scrolls on the matching rear apron. Both share
+  // the high-resolution relief meshes and their local grain coordinates.
+  const apron = new THREE.Group();
+  finishBatch(apron);
+  const rear = apron.clone();
+  rear.rotation.y = Math.PI;
+  root.add(apron, rear);
+  for (const x of [-4.82, 0, 4.82]) {
+    frame = new THREE.Matrix4().makeRotationY(Math.PI).multiply(at(x, -.96, 3.33));
+    for (const side of [-1, 1]) {
+      foliate([[side * .13, 0], [side * .55, -.17], [side * 1.18, .05], [side * 1.48, .18]], 5, .34);
+    }
+    rose(0, .04, .22);
+  }
   finishBatch(root);
 
   // Knee rosettes, trailing acanthus, fine reeds and ankle buds all follow

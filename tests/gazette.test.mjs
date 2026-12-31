@@ -8,16 +8,19 @@ import { parseGazette, paginateGazette, validDate, wrapText } from '../src/gazet
 import { gazetteCatalog } from '../scripts/gazette-catalog.mjs';
 import { createGazetteGeometry, bendGazette, offsetGazetteLayer, GAZETTE_DEPTH } from '../src/gazette-geometry.js';
 import { composePrintedText as composeGazetteText } from '../src/print-composition.js';
-const published = await readFile(new URL('../public/gazette/issues/2026-10-29.txt', import.meta.url), 'utf8');
+const published = await gazetteCatalog('public/gazette/issues');
 const template = await readFile(new URL('../public/gazette/template.txt', import.meta.url), 'utf8');
 // Editorial changes belong in the published issue; deterministic pagination
 // fixtures come from the blank template, not the user's evolving content.
 const source = template.replace('date: YYYY-MM-DD', 'date: 2026-10-29')
   .replace(/^number:$/m, 'number: 1').replace(/^subtitle:\n/gm, '');
 
-test('published issue parses and the editable template starts empty, with validated real dates', () => {
-  const issue = parseGazette(published, '2026-10-29');
-  assert.equal(issue.sections.length, 6);
+test('published issues parse and the editable template starts empty, with validated real dates', async () => {
+  assert.ok(published.length > 0);
+  for (const { file, date } of published) {
+    const issue = parseGazette(await readFile(join('public/gazette', file), 'utf8'), date);
+    assert.equal(issue.sections.length, 6);
+  }
   const empty = parseGazette(template.replace('date: YYYY-MM-DD', 'date: 2028-02-29'));
   assert.equal(empty.date, '2028-02-29');
   assert.ok(empty.sections.every(section => !section.title && !section.subtitle && !section.byline && !section.body));
