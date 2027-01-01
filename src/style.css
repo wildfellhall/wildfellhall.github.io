@@ -76,7 +76,7 @@ button:focus-visible { outline: 2px solid #947039; outline-offset: 5px; border-r
 #gazette-fallback-text h3 { margin-top: 2em; font-size: 19px; }
 @media (max-width: 670px) { #gazette-tools { bottom: max(107px, calc(env(safe-area-inset-bottom) + 93px)); left: 22px; } }
 
-/* Position transparent renders of both projects separately from the tabletop
+/* Position transparent renders of the outer projects separately from the tabletop
    so that object-fit cropping never takes a link off the side of a phone. */
 #room { container-type: size; }
 :is(#pupitre-globe, #quote-garden-vase) {
@@ -125,10 +125,10 @@ button:focus-visible { outline: 2px solid #947039; outline-offset: 5px; border-r
     top: calc(50% - var(--photo-height) * .2706);
   }
 }
-.is-ready :is(#pupitre-globe, #quote-garden-vase) {
+.is-ready :is(#pupitre-globe, #quote-garden-vase, #quill-pen) {
   pointer-events: none; width: var(--diameter); left: var(--project-x); top: var(--project-y);
 }
-:is(#pupitre-globe, #quote-garden-vase):focus-visible { outline: 2px solid #815928; outline-offset: 3px; }
+:is(#pupitre-globe, #quote-garden-vase, #quill-pen):focus-visible { outline: 2px solid #815928; outline-offset: 3px; }
 .project-info {
   color: #493325; font: 19px/1.37 'Archive Pica', Georgia, serif;
   width: min(772px, calc(100% - 12px)); max-width: none; max-height: none;
@@ -196,4 +196,130 @@ button:focus-visible { outline: 2px solid #947039; outline-offset: 5px; border-r
 .project-crop img { transform: scale(1.36); border: none; }
 @media (max-width: 685px) and (max-height: 630px) {
   #quote-garden-info .project-preview { width: min(80%, clamp(110px, 100dvh - 449px, 34dvh)); }
+}
+
+#quill-pen {
+  --photo-height: max(100cqh, 69.4444cqw);
+  position: absolute; z-index: 2; background: transparent; cursor: pointer; padding: 0; border: none;
+  aspect-ratio: 1; border-radius: 50%;
+  transform: translate(-50%, -50%);
+}
+/* In the stills, follow the quill from the tip to the foot of the ink pot. */
+#room:not(.is-ready) #quill-pen {
+  left: calc(50% + var(--photo-height) * .208); top: calc(50% - var(--photo-height) * .352);
+  width: max(44px, calc(var(--photo-height) * .084)); height: calc(var(--photo-height) * .343);
+  transform: translate(-50%, -50%) rotate(38deg); border-radius: 42% 42% 30% 30%;
+}
+@media (min-aspect-ratio: 3/2) { #quill-pen { --photo-height: max(100cqh, 42.1875cqw); } }
+@media (max-aspect-ratio: 6/7) {
+  #room:not(.is-ready) #quill-pen {
+    --photo-height: max(100cqh, 133.3333cqw);
+    left: calc(50% + var(--photo-height) * .106); top: calc(50% - var(--photo-height) * .337);
+    width: max(44px, calc(var(--photo-height) * .055)); height: calc(var(--photo-height) * .196);
+    transform: translate(-50%, -50%) rotate(26deg);
+  }
+}
+
+#quill-info {
+  width: min(816px, 99vw); height: min(628px, 99dvh);
+  padding: 57px 62px 49px; font-size: 18px;
+}
+.quill-paper {
+  height: 100%; overflow-y: auto; overscroll-behavior: contain; padding: 2px 12px;
+  display: flex; flex-direction: column; align-items: center; scrollbar-width: thin; scrollbar-color: #bfa377 transparent;
+}
+#quill-heading { font-size: 43px; font-weight: 400; color: #712e39; margin: 0; text-align: center; line-height: 1.12; }
+.quill-models {
+  display: flex; justify-content: center; padding: 0; margin: 10px 0 19px; width: 100%; min-width: 0;
+  border: 0; border-block: 3px double #bda37b;
+}
+.quill-models label {
+  display: flex; align-items: center; justify-content: center; gap: 6px; padding: 10px 17px;
+  cursor: pointer; color: #735643; min-height: 44px;
+}
+.quill-models label:has(:checked) { color: #712e39; background: #a7845117; }
+.quill-models label:has(:focus-visible) { outline: 2px solid #80571f; outline-offset: -2px; }
+.quill-models input {
+  appearance: none; width: 10px; height: 10px; border: 1px solid #9a7147;
+  transform: rotate(45deg); margin: 0 5px 0 0; cursor: inherit;
+}
+.quill-models input:checked { background: #8a3447; box-shadow: inset 0 0 0 1.5px #f7edd8; }
+.quill-models small { font-size: .8em; }
+.quill-writing { width: 100%; display: grid; grid-template-columns: 45% 1fr; gap: 28px; flex: 1; min-height: 324px; }
+#quill-form { display: flex; flex-direction: column; gap: 10px; justify-content: safe center; }
+#quill-form p { margin: 0; }
+#quill-guide { line-height: 1.28; }
+#quill-form label { display: block; color: #672f32; font-size: 17px; }
+#quill-form :is(input,textarea) {
+  display: block; width: 100%; background: #fffaf066; border: 1px solid #bda27d; border-radius: 2px;
+  padding: 8px 10px; font: 18px/1.35 'Archive Pica', Georgia, serif; color: #422e21;
+}
+#quill-form textarea { resize: none; }
+#quill-poem { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+#quill-poem label { min-width: 0; }
+#quill-write {
+  align-self: start; padding: 10px 23px; background: #6e2939; border: 1px solid #5c2730;
+  box-shadow: inset 0 0 0 2px #7a3848, inset 0 0 0 3px #d3ae81, 0 2px 4px #61432929;
+  color: #fff2d6; min-height: 44px; cursor: pointer;
+}
+#quill-write:hover { background: #87394d; }
+#quill-write:focus-visible { outline-offset: 3px; }
+#quill-status { font-size: 15px; color: #734f36; }
+#quill-leaf {
+  min-width: 0; height: 100%; position: relative; padding: 18px 19px;
+  border: 1px solid #bfa277; background: #fffaf070;
+  box-shadow: inset 0 0 0 4px #fff8e577, inset 0 0 0 5px #bd976c99, 0 2px 6px #52351724;
+}
+#quill-empty, #quill-result { position: absolute; inset: 19px; overflow: auto; scrollbar-width: thin; }
+#quill-empty { display: grid; place-content: center; text-align: center; color: #865f43; }
+#quill-empty svg { width: 69px; margin: 0 auto 8px; }
+#quill-empty p { margin: 0; }
+#quill-result { scrollbar-color: #af9267 transparent; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.45; }
+#quill-beginning { color: #842f40; }
+#quill-source { font-size: 16px; margin-top: 9px; flex: none; }
+@media (max-width: 685px) {
+  #quill-info { width: min(477px, 100vw); height: min(807px,100dvh); padding: min(81px, 12dvh) 32px min(55px, 8dvh); }
+  #quill-heading { font-size: clamp(25px,7.7vw,36px); }
+  .quill-paper { padding-inline: 6px; }
+  .quill-models label { padding: 6px 5px; font-size: 16px; flex: 1; gap: 4px; }
+  .quill-models input { flex: none; margin-right: 1px; }
+  .quill-models { margin: 7px 0 11px; }
+  .quill-writing { display: flex; flex-direction: column; gap: 11px; min-height: auto; flex: none; }
+  #quill-form { gap: 7px; }
+  #quill-form textarea { height: 75px; }
+  #quill-write { width: 100%; }
+  #quill-leaf { height: clamp(152px, 24dvh, 232px); }
+  #quill-empty svg { width: 46px; }
+  #quill-source { margin: 0; font-size: 15px; }
+  #quill-status { text-align: center; }
+}
+
+@media (max-width: 374px) {
+  .quill-models label { font-size: 15px; padding-inline: 2px; gap: 2px; }
+  .quill-models label small { display: none; }
+  #quill-status, #quill-source { font-size: 14px; }
+  #quill-form input { font-size: 16px; padding-inline: 6px; }
+}
+@media (max-width: 685px) and (max-height: 735px) {
+  #quill-info { padding-block: min(62px, 10dvh) min(44px, 7dvh); }
+  #quill-heading { font-size: 25px; }
+  .quill-models { margin-block: 4px 6px; }
+  .quill-writing { gap: 6px; }
+  #quill-form { gap: 4px; }
+  #quill-guide, #quill-form :is(input,textarea) { font-size: 16px; }
+  #quill-form :is(input,textarea) { padding-block: 5px; }
+  #quill-form textarea { height: 56px; }
+  #quill-leaf { height: clamp(120px, 100dvh - 492px, 212px); }
+  #quill-empty, #quill-result { inset: 13px; font-size: 16px; }
+}
+@media (min-width: 686px) and (max-height: 600px) {
+  #quill-info { padding-block: 42px 34px; }
+  #quill-heading { font-size: 33px; }
+  .quill-models { margin-block: 4px 9px; }
+  .quill-models label { min-height: 38px; padding-block: 4px; }
+  .quill-writing { min-height: 282px; }
+  #quill-form { gap: 5px; }
+  #quill-guide, #quill-form :is(input,textarea) { font-size: 16px; }
+  #quill-form :is(input,textarea) { padding-block: 5px; }
+  #quill-source { margin-top: 0; min-height: 32px; }
 }

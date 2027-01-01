@@ -13,14 +13,14 @@
     <main id="room" aria-label="An antique white wooden writing desk">
       <div id="desk-fallback" aria-hidden="true">
         <picture>
-          <source media="(min-aspect-ratio: 3/2)" srcset="./materials/desk-still-wide.webp?v=bookmark-2" />
-          <source media="(max-aspect-ratio: 6/7)" srcset="./materials/desk-still-portrait.webp?v=bookmark-2" />
-          <img src="./materials/desk-still.webp?v=bookmark-2" alt="" fetchpriority="high" />
+          <source media="(min-aspect-ratio: 3/2)" srcset="./materials/desk-still-wide.webp?v=quill-2" />
+          <source media="(max-aspect-ratio: 6/7)" srcset="./materials/desk-still-portrait.webp?v=quill-2" />
+          <img src="./materials/desk-still.webp?v=quill-2" alt="" fetchpriority="high" />
         </picture>
       </div>
       <h1 class="sr-only">Wildfell Hall</h1>
-      <canvas id="desk" aria-describedby="desk-help" aria-label="An antique ivory writing desk beside a draped arched window, with garden roses in a porcelain vase, a small glass snow globe containing a white and pink miniature study, a loosely folded Wildfell Gazette and untied flax twine, a maroon leather-bound copy of The Tenant of Wildfell Hall with a dusty pink satin bookmark trimmed with ivory lace, visible wood grain, carved drawers, porcelain and brass knobs, cabriole legs, a brass oval crest with embossed gold script, roses and leaves, and a light pink floral carpet over oak parquet in a rose-papered room"></canvas>
-      <p id="desk-help" class="sr-only">Drag with the left mouse button or one finger to orbit the desk. Use the arrow keys to rotate. Right-drag, Shift-drag, Shift plus arrow keys, or drag with two fingers to pan. Scroll, drag with the middle button, pinch, or use the plus and minus keys to zoom. Zoom out to see the entire room. Drag to pan while reading. Press Home or use Reset view to return to the starting view. Click or tap a drawer to open or close it, or Tab to its knob and press Enter or Space. Click the maroon book to open it. Double-click or double-tap the book for a full-screen reading view, or use the Read book full screen button. Click the right page to turn forward, or the left page to turn back. With the book open, the left and right arrow keys turn pages. Escape returns from reading view to the same page on the desk; otherwise it closes the book. Tab also reaches the book and page controls. Click the loosely folded newspaper to unfold the Wildfell Gazette on the desk. Its reading control opens a separate reading view. The calendar opens a date list; the Gazette arrows turn continuation sheets. Escape returns to the desk. The glass snow globe opens Pupitre in a new tab and shows its description here. Select the vase of flowers to visit Quote Garden in a new tab and read about it here.</p>
+      <canvas id="desk" aria-describedby="desk-help" aria-label="An antique ivory writing desk beside a draped arched window, with a rose-coloured feather quill in a white porcelain and brass ink pot, garden roses in a porcelain vase, a small glass snow globe containing a white and pink miniature study, a loosely folded Wildfell Gazette and untied flax twine, a maroon leather-bound copy of The Tenant of Wildfell Hall with a dusty pink satin bookmark trimmed with ivory lace, visible wood grain, carved drawers, porcelain and brass knobs, cabriole legs, a brass oval crest with embossed gold script, roses and leaves, and a light pink floral carpet over oak parquet in a rose-papered room"></canvas>
+      <p id="desk-help" class="sr-only">Drag with the left mouse button or one finger to orbit the desk. Use the arrow keys to rotate. Right-drag, Shift-drag, Shift plus arrow keys, or drag with two fingers to pan. Scroll, drag with the middle button, pinch, or use the plus and minus keys to zoom. Zoom out to see the entire room. Drag to pan while reading. Press Home or use Reset view to return to the starting view. Click or tap a drawer to open or close it, or Tab to its knob and press Enter or Space. Click the maroon book to open it. Double-click or double-tap the book for a full-screen reading view, or use the Read book full screen button. Click the right page to turn forward, or the left page to turn back. With the book open, the left and right arrow keys turn pages. Escape returns from reading view to the same page on the desk; otherwise it closes the book. Tab also reaches the book and page controls. Click the loosely folded newspaper to unfold the Wildfell Gazette on the desk. Its reading control opens a separate reading view. The calendar opens a date list; the Gazette arrows turn continuation sheets. Escape returns to the desk. The glass snow globe opens Pupitre in a new tab and shows its description here. Select the vase of flowers to visit Quote Garden in a new tab and read about it here. Select the quill or ink pot to try the Shakespeare and Public Poetry models.</p>
       <article id="book-transcript" class="sr-only" aria-label="Current book pages" hidden></article>
       <div id="book-controls" role="group" aria-label="The Tenant of Wildfell Hall, ornamented aged pages" aria-controls="book-transcript" hidden>
         <button class="book-hotspot" data-book-action="toggle" aria-label="Open The Tenant of Wildfell Hall" aria-expanded="false"></button>
@@ -97,6 +97,46 @@
               <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" aria-hidden="true"><path d="M4 16 16 4M6 4h10v10"/></svg>
             </a>
           </div>
+        </div>
+      </dialog>
+      <button id="quill-pen" aria-label="Feathered quill and ink pot — try Shakespeare or Public Poetry" aria-haspopup="dialog" aria-controls="quill-info"></button>
+      <dialog id="quill-info" class="project-info" aria-labelledby="quill-heading">
+        <button type="button" class="project-close" aria-label="Close the poet’s quill" autofocus>
+          <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" aria-hidden="true"><path d="m10 10 12 12M22 10 10 22M8 6l2 4-4-2m18-2-2 4 4-2M8 26l2-4-4 2m18 2-2-4 4 2"/></svg>
+        </button>
+        <div class="quill-paper">
+          <h2 id="quill-heading">The Poet’s Quill</h2>
+          <fieldset class="quill-models">
+            <legend class="sr-only">Choose a model</legend>
+            <label><input type="radio" name="quill-model" value="shakespeare" data-source="shakespeare-plays-poems-and-sonnets-5m" checked>Shakespeare <small>5M</small></label>
+            <label><input type="radio" name="quill-model" value="poetry" data-source="public-poetry-50m">Public Poetry <small>50M</small></label>
+          </fieldset>
+          <div class="quill-writing">
+            <form id="quill-form">
+              <p id="quill-guide"></p>
+              <div id="quill-poem" hidden>
+                <label>Poem title<input id="quill-title" maxlength="80" value="Nightfall" required></label>
+                <label>Author<input id="quill-author" maxlength="60" value="John Keats" required></label>
+              </div>
+              <label><span id="quill-prompt-label">Opening lines</span>
+                <textarea id="quill-prompt" rows="3" maxlength="180" required>JULIET:
+O gentle night,</textarea>
+              </label>
+              <button id="quill-write" type="submit">Continue writing</button>
+              <p id="quill-status" role="status"></p>
+            </form>
+            <section id="quill-leaf" aria-label="Generated writing">
+              <div id="quill-empty">
+                <svg aria-hidden="true" viewBox="0 0 100 100" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M10 89Q49 39 81 19M32 64Q15 19 90 8Q83 39 64 52L58 51L61 55Q52 63 32 64Z" stroke-width="2"/>
+                  <path d="M33 61L34 40M40 54L42 30M47 47L51 24M54 40L62 19M62 34L72 15M36 59L54 56M43 51L60 48M51 44L71 40M60 35L79 30M68 27L83 22M10 89Q56 74 85 84Q92 87 78 88"/>
+                </svg>
+                <p>Your verse will appear here.</p>
+              </div>
+              <div id="quill-result" tabindex="0" hidden><span id="quill-beginning"></span><span id="quill-continuation"></span></div>
+            </section>
+          </div>
+          <a id="quill-source" class="project-visit" target="_blank" rel="noopener noreferrer">Model by wildfellhall on Hugging Face <span aria-hidden="true">↗</span></a>
         </div>
       </dialog>
       <div id="drawer-controls" role="group" aria-label="Desk drawers" hidden>

@@ -1,6 +1,6 @@
 export function connectProjectInfo() {
   for (const dialog of document.querySelectorAll('.project-info')) {
-    const link = document.querySelector(`a[aria-controls="${dialog.id}"]`);
+    const link = document.querySelector(`[aria-controls="${dialog.id}"]`);
     // Preserve the native new-tab gesture, including on iOS. The original
     // tab retains the project description and a direct link.
     link.addEventListener('click', () => {

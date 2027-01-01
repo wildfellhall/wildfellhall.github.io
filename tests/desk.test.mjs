@@ -493,7 +493,7 @@ test('browsers without WebGL show the matching still desk', async () => {
     return { width: image.naturalWidth, source: image.currentSrc };
   });
   assert.ok(still.width > 0);
-  assert.match(still.source, /desk-still-portrait\.webp\?v=bookmark-2$/);
+  assert.match(still.source, /desk-still-portrait\.webp\?v=quill-2$/);
   assert.equal(await page.locator('.desk-controls').isVisible(), false);
   assert.equal(await page.locator('#drawer-controls').isVisible(), false);
   assert.equal(await page.locator('#book-controls').isVisible(), false);
@@ -503,7 +503,7 @@ test('browsers without WebGL show the matching still desk', async () => {
   await page.waitForFunction(() => document.querySelector('#desk-fallback img').currentSrc.includes('desk-still-wide.webp'));
   assert.match(await page.locator('#desk-fallback img').evaluate(async image => {
     await image.decode(); return image.currentSrc;
-  }), /desk-still-wide\.webp\?v=bookmark-2$/);
+  }), /desk-still-wide\.webp\?v=quill-2$/);
   await page.screenshot({ path: 'test-results/fallback-wide.png' });
   await page.close();
 });
@@ -954,7 +954,86 @@ test('the Quote Garden bouquet and porcelain vase open the project by mouse, key
   await page.close();
 });
 
-test('the still Pupitre globe and Quote Garden vase work without WebGL', async () => {
+test('the quill streams both models without browser downloads and keeps separate drafts', async () => {
+  const page = await browser.newPage({ viewport: { width: 1440, height: 1000 }, hasTouch: true, reducedMotion: 'reduce' });
+  const errors = [], downloads = [], requests = [];
+  page.on('pageerror', error => errors.push(error.message));
+  page.context().on('request', request => {
+    const url = new URL(request.url());
+    if (/\/(models|checkpoints)\/|\.(bin|safetensors|onnx)$|quill-worker/.test(url.pathname)) downloads.push(url);
+    if (url.pathname === '/api/write' && request.method() === 'POST') {
+      assert.equal(url.search, '');
+      requests.push(request.postDataJSON());
+    }
+  });
+  await page.goto(baseURL);
+  await page.locator('#room.is-ready').waitFor({ timeout: startupTimeout }); await nextFrame(page);
+  const quill = page.locator('#quill-pen'), dialog = page.getByRole('dialog', { name: 'The Poet’s Quill' });
+  const write = page.locator('#quill-write'), prompt = page.locator('#quill-prompt');
+  const result = page.locator('#quill-continuation'), source = page.locator('#quill-source');
+  async function writeVerse() {
+    await write.click();
+    await page.locator('#quill-leaf[aria-busy="false"]').waitFor();
+    assert.match(await page.locator('#quill-status').innerText(), /verse is ready/);
+    assert.match(await result.textContent(), /\S/);
+  }
+  const box = await quill.boundingBox(), x = box.x + box.width / 2, y = box.y + box.height / 2;
+  assert.ok(y < 180 && y > 0 && x > 800, 'The quill sits at the back of the desk beside the crest');
+  await page.mouse.move(x, y); await page.mouse.down();
+  await page.mouse.move(x + 32, y - 15, { steps: 3 }); await page.mouse.up(); await nextFrame(page);
+  assert.equal(await dialog.isVisible(), false, 'Dragging the quill should orbit the camera');
+  await page.locator('#view-reset').click(); await nextFrame(page);
+  await page.mouse.click(x, y); await dialog.waitFor();
+  assert.deepEqual(downloads, []);
+  assert.deepEqual(requests, []);
+  assert.equal(await source.getAttribute('href'), 'https://huggingface.co/wildfellhall/shakespeare-plays-poems-and-sonnets-5m');
+  await prompt.fill('ROMEO:\nWhat light');
+  await writeVerse();
+  const first = await result.textContent();
+  assert.deepEqual(requests, [{ model: 'shakespeare', prompt: 'ROMEO:\nWhat light' }]);
+  await page.keyboard.press('Escape');
+  await page.mouse.click(853, 231); // Inside the gilt collar of the porcelain ink pot.
+  await dialog.waitFor();
+  await page.getByRole('radio', { name: /Public Poetry/ }).check();
+  assert.equal(await source.getAttribute('href'), 'https://huggingface.co/wildfellhall/public-poetry-50m');
+  assert.equal(requests.length, 1, 'Selecting a model does not send a prompt');
+  await page.locator('#quill-title').fill('The Garden');
+  await prompt.fill('Beneath the rose');
+  await write.click(); await page.getByRole('button', { name: 'Stop', exact: true }).click();
+  assert.equal(await page.locator('#quill-status').innerText(), 'Stopped.');
+  await writeVerse();
+  assert.deepEqual(requests.at(-1), {
+    model: 'poetry', title: 'The Garden', author: 'John Keats', prompt: 'Beneath the rose',
+  });
+  assert.deepEqual(downloads, []);
+  assert.equal(await page.locator('#quill-beginning').textContent(), 'Beneath the rose');
+  await page.getByRole('radio', { name: /Shakespeare/ }).check();
+  assert.equal(await prompt.inputValue(), 'ROMEO:\nWhat light');
+  assert.equal(await result.textContent(), first);
+  await page.route('**/api/write', route => route.fulfill({ status: 429 }), { times: 1 });
+  await write.click();
+  await page.getByText(/try again in a minute/).waitFor();
+  assert.equal(await result.textContent(), first, 'A busy server should leave the last draft intact');
+  await page.keyboard.press('Escape');
+  await quill.focus(); await page.keyboard.press('Enter'); await dialog.waitFor();
+  await dialog.locator('.project-close').click();
+  assert.ok(await quill.evaluate(element => document.activeElement === element));
+  // Keyboard focus can pan the camera to reveal the elevated feather.
+  // Check both phone targets from the opening view.
+  await page.locator('#view-reset').click(); await nextFrame(page);
+  await page.setViewportSize({ width: 390, height: 844 }); await nextFrame(page);
+  const phone = await quill.boundingBox();
+  await page.touchscreen.tap(phone.x + phone.width / 2, phone.y + phone.height / 2);
+  await dialog.waitFor();
+  assert.ok(await dialog.locator('.quill-paper').evaluate(el => el.scrollWidth <= el.clientWidth));
+  await dialog.locator('.project-close').tap();
+  await page.touchscreen.tap(258, 183);
+  await dialog.waitFor();
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
+test('the still Pupitre globe, Quote Garden vase and quill work without WebGL', async () => {
   const page = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true });
   await page.addInitScript(() => {
     const getContext = HTMLCanvasElement.prototype.getContext;
@@ -982,8 +1061,13 @@ test('the still Pupitre globe and Quote Garden vase work without WebGL', async (
   await gardenTab.waitForURL(garden); await gardenTab.close();
   await checkProjectPreview(page.getByRole('dialog', { name: 'Quote Garden' }), 'backyard-preview');
   await page.keyboard.press('Escape');
+  await page.touchscreen.tap(258, 183);
+  await page.locator('#quill-info[open]').waitFor();
+  await page.keyboard.press('Escape');
   await page.setViewportSize({ width: 1440, height: 1000 }); await nextFrame(page);
   assert.match(await vase.evaluate(a => getComputedStyle(a, '::before').backgroundImage), /quote-garden-vase\.webp/);
   assert.ok((await vase.boundingBox()).x > 0);
+  await page.mouse.click(853, 231);
+  await page.locator('#quill-info[open]').waitFor();
   await page.close();
 });

@@ -1,0 +1,13 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "outputDirectory": "public",
+  "buildCommand": "node prepare.mjs",
+  "functions": {
+    "api/write.js": {
+      "includeFiles": "checkpoints/*.q8.bin",
+      "maxDuration": 60,
+      "supportsCancellation": true
+    }
+  }
+}

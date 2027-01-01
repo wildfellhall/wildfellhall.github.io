@@ -1,0 +1,9 @@
+{
+  "name": "wildfellhall-quill",
+  "private": true,
+  "type": "module",
+  "engines": { "node": "24.x" },
+  "dependencies": {
+    "@huggingface/tokenizers": "0.3.0"
+  }
+}

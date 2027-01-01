@@ -2,11 +2,12 @@ import * as THREE from 'three';
 import { createDeskOrbit, frameCamera, frameSize, overviewHeight, projectedScale } from './desk-camera.js';
 import { connectArchive } from './gazette.js';
 
-export function createDeskInteraction({ canvas, room, camera, desk, book, gazette, globe, vase, status, invalidate, resetView }) {
+export function createDeskInteraction({ canvas, room, camera, desk, book, gazette, globe, vase, quill, status, invalidate, resetView }) {
   const zoomIn = document.querySelector('#zoom-in'), zoomOut = document.querySelector('#zoom-out');
   const projects = [
     { id: 'pupitre', model: globe, link: document.querySelector('#pupitre-globe'), span: 2, offset: .095 },
     { id: 'quote-garden', model: vase, link: document.querySelector('#quote-garden-vase'), span: 2.65, offset: 0 },
+    { id: 'quill', model: quill, link: document.querySelector('#quill-pen'), span: 1.48, offset: 0 },
   ];
   let focusedProject = null;
   for (const project of projects) {
@@ -159,6 +160,7 @@ export function createDeskInteraction({ canvas, room, camera, desk, book, gazett
     // Respect occlusion: clicking the top above a closed drawer does nothing.
     for (let object = hit?.object; object; object = object.parent) {
       if (object.userData.globePick) return 'pupitre';
+      if (object.userData.quillPick) return 'quill';
       if (object.userData.vasePick) return 'quote-garden';
       if (object.userData.gazettePick) return 'gazette:toggle';
       if (object.userData.bookAction) return `book:${object.userData.bookAction}`;
@@ -312,10 +314,11 @@ export function createDeskInteraction({ canvas, room, camera, desk, book, gazett
         }
       }
       else if (target.startsWith('gazette:')) { if (!reading) activateGazette('toggle'); }
-      else if (target === 'pupitre' || target === 'quote-garden') {
-        clearTap(); projects.find(project => project.id === target).link.click();
+      else if (target.startsWith('drawer:')) toggleDrawer(Number(target.slice(7)));
+      else {
+        clearTap();
+        projects.find(project => project.id === target)?.link.click();
       }
-      else toggleDrawer(Number(target.slice(7)));
     }
     if (cancelled) clearTap();
   }
