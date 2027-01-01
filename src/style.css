@@ -133,11 +133,15 @@ button:focus-visible { outline: 2px solid #947039; outline-offset: 5px; border-r
   color: #493325; font: 19px/1.37 'Archive Pica', Georgia, serif;
   width: min(772px, calc(100% - 12px)); max-width: none; max-height: none;
   height: min(496px, calc(100dvh - 10px)); border: 0; padding: 55px 68px 52px 54px;
-  overflow: hidden; background: url('/materials/archive-frame-day.webp') center / 100% 100% no-repeat;
+  /* Keep the writing legible while the gilded frame loads on first use. */
+  --project-frame: url('/materials/archive-frame-day.webp');
+  overflow: hidden;
+  background: var(--project-frame) center / 100% 100% no-repeat,
+    linear-gradient(#f5ecd9, #efe2c8) center / 90% 89% no-repeat;
   filter: drop-shadow(0 15px 28px #2c150e5c);
 }
 .project-info::backdrop { background: #2a1b1559; backdrop-filter: blur(3px); }
-.is-evening .project-info { background-image: url('/materials/archive-frame-evening.webp'); color: #382011; }
+.is-evening .project-info { --project-frame: url('/materials/archive-frame-evening.webp'); color: #382011; }
 .project-close {
   position: absolute; top: 27px; right: 39px; width: 44px; height: 44px; padding: 9px;
   border: 0; background: transparent; color: #70512b; cursor: pointer;
@@ -176,9 +180,9 @@ button:focus-visible { outline: 2px solid #947039; outline-offset: 5px; border-r
   .project-info {
     width: min(445px, calc(100% - 6px)); height: min(710px, calc(100dvh - 8px));
     padding: min(82px, 13dvh) 39px min(51px, 8dvh); font-size: 18px;
-    background-image: url('/materials/archive-frame-mobile-day.webp');
+    --project-frame: url('/materials/archive-frame-mobile-day.webp');
   }
-  .is-evening .project-info { background-image: url('/materials/archive-frame-mobile-evening.webp'); }
+  .is-evening .project-info { --project-frame: url('/materials/archive-frame-mobile-evening.webp'); }
   .project-close { top: min(39px, 7dvh); right: 24px; z-index: 1; }
   .project-insert { flex-direction: column; gap: 9px; justify-content: safe center; }
   .project-preview { width: min(88%, 34dvh, 274px); margin: 3px auto; }
