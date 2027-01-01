@@ -24,6 +24,40 @@ before(async () => {
 });
 after(async () => { await browser?.close(); await server?.close(); });
 
+async function visitDesk(page) {
+  // Most interactions start in the study after the one-time greeting.
+  await page.addInitScript(() => sessionStorage.setItem('wildfellhall:welcomed', '1'));
+  await page.goto(baseURL);
+}
+
+test('the welcome crest is readable without WebGL, dismissible by touch and shown once per tab', async () => {
+  const page = await browser.newPage({ viewport: { width: 320, height: 620 }, hasTouch: true, reducedMotion: 'reduce' });
+  await page.addInitScript(() => {
+    const getContext = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (type, ...args) {
+      return type.startsWith('webgl') ? null : getContext.call(this, type, ...args);
+    };
+  });
+  try {
+    await page.goto(baseURL);
+    const name = 'Welcome to My Study';
+    const greeting = page.getByRole('dialog', { name, exact: true });
+    await greeting.waitFor();
+    const image = greeting.getByRole('img', { name });
+    const box = await image.boundingBox();
+    assert.ok(box.width > 290 && box.x >= 0 && box.x + box.width <= 320);
+    assert.ok(await image.evaluate(img => img.naturalWidth >= 1600));
+    assert.equal(await greeting.evaluate(d => d.getAnimations().length), 0);
+    await greeting.getByRole('button', { name: 'Enter the study' }).tap();
+    await greeting.waitFor({ state: 'hidden' });
+    await page.reload();
+    await page.locator('#room.is-fallback').waitFor();
+    await page.locator('#welcome-greeting').evaluate(img => img.decode());
+    await nextFrame(page);
+    assert.equal(await greeting.isVisible(), false);
+  } finally { await page.close(); }
+});
+
 async function drawerPoint(page, index) {
   const box = await page.locator('.drawer-hotspot').nth(index).boundingBox();
   return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
@@ -41,7 +75,7 @@ test('the leather book opens by its geometry, turns ornamented pages both ways, 
   const page = await browser.newPage({ viewport: { width: 1440, height: 1000 }, reducedMotion: 'reduce' });
   const errors = []; page.on('pageerror', error => errors.push(error.message));
   page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
-  await page.goto(baseURL); await page.locator('#room.is-ready').waitFor({ timeout: startupTimeout }); await nextFrame(page);
+  await visitDesk(page); await page.locator('#room.is-ready').waitFor({ timeout: startupTimeout }); await nextFrame(page);
   const closed = await bookPoint(page, 'toggle');
   await page.mouse.move(closed.x, closed.y); await page.mouse.down();
   await page.mouse.move(closed.x + 30, closed.y + 12, { steps: 3 }); await page.mouse.up();
@@ -72,7 +106,7 @@ test('the leather book opens by its geometry, turns ornamented pages both ways, 
 
 test('touch opens the book and turns pages while pinching remains a zoom gesture', async () => {
   const page = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, reducedMotion: 'reduce' });
-  await page.goto(baseURL); await page.locator('#room.is-ready').waitFor({ timeout: startupTimeout }); await nextFrame(page);
+  await visitDesk(page); await page.locator('#room.is-ready').waitFor({ timeout: startupTimeout }); await nextFrame(page);
   const cover = await bookPoint(page, 'toggle'); await page.touchscreen.tap(cover.x, cover.y);
   await page.locator('#room[data-book-phase="open"]').waitFor();
   await page.screenshot({ path: 'test-results/book-open-mobile.png' });
@@ -108,7 +142,7 @@ test('double-click reads the book full screen without turning a page and restore
   ];
   await page.route('**/book.txt', route => route.fulfill({ contentType: 'text/plain; charset=utf-8', body: `# Not printed\n${passages.join('\n---\n')}` }));
   const errors = []; page.on('pageerror', error => errors.push(error.message));
-  await page.goto(baseURL); await page.locator('#room.is-ready').waitFor({ timeout: startupTimeout }); await nextFrame(page);
+  await visitDesk(page); await page.locator('#room.is-ready').waitFor({ timeout: startupTimeout }); await nextFrame(page);
   await page.screenshot({ path: 'test-results/book-corner-desktop.png' });
   const start = await drawerPoint(page, 0), cover = await bookPoint(page, 'toggle');
   assert.ok(cover.x > 900 && cover.y < 350, 'The smaller book should sit toward the upper-right desk corner');
@@ -157,7 +191,7 @@ test('double-click reads the book full screen without turning a page and restore
 test('double-tap opens a responsive reader when native fullscreen is unavailable', async () => {
   const page = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, reducedMotion: 'reduce' });
   await page.addInitScript(() => { Element.prototype.requestFullscreen = () => Promise.reject(new Error('Fullscreen unavailable')); });
-  await page.goto(baseURL); await page.locator('#room.is-ready').waitFor({ timeout: startupTimeout }); await nextFrame(page);
+  await visitDesk(page); await page.locator('#room.is-ready').waitFor({ timeout: startupTimeout }); await nextFrame(page);
   await page.screenshot({ path: 'test-results/book-corner-mobile.png' });
   const cover = await bookPoint(page, 'toggle'); await page.touchscreen.tap(cover.x, cover.y);
   await page.locator('#room[data-book-phase="open"]').waitFor();
@@ -196,7 +230,7 @@ test('double-tap opens a responsive reader when native fullscreen is unavailable
 
 test('drawers open independently by clicking their geometry, retain their carvings, and close from the keyboard', async () => {
   const page = await browser.newPage({ viewport: { width: 1440, height: 1000 }, reducedMotion: 'reduce' });
-  await page.goto(baseURL);
+  await visitDesk(page);
   await page.locator('#room.is-ready').waitFor({ timeout: startupTimeout });
   const drawers = page.locator('.drawer-hotspot');
   const left = await drawerPoint(page, 0), right = await drawerPoint(page, 2);
@@ -241,7 +275,7 @@ test('drawers open independently by clicking their geometry, retain their carvin
 test('left drag circles the desk, secondary gestures pan and zoom, and Home restores the view', async () => {
   const page = await browser.newPage({ viewport: { width: 1280, height: 900 }, reducedMotion: 'reduce' });
   try {
-    await page.goto(baseURL);
+    await visitDesk(page);
     await page.locator('#room.is-ready').waitFor({ timeout: startupTimeout });
     await nextFrame(page);
     const drag = async (button, dx, dy) => {
@@ -295,7 +329,7 @@ test('left drag circles the desk, secondary gestures pan and zoom, and Home rest
 
 test('wheel, buttons and keyboard zoom are bounded and Reset view restores the composition', async () => {
   const page = await browser.newPage({ viewport: { width: 1440, height: 1000 }, reducedMotion: 'reduce' });
-  await page.goto(baseURL); await page.locator('#room.is-ready').waitFor({ timeout: startupTimeout });
+  await visitDesk(page); await page.locator('#room.is-ready').waitFor({ timeout: startupTimeout });
   const start = await drawerPoint(page, 0);
   const initialSpan = (await drawerPoint(page, 2)).x - start.x;
   const globe = page.locator('#pupitre-globe'), before = await globe.boundingBox();
@@ -328,6 +362,21 @@ test('wheel, buttons and keyboard zoom are bounded and Reset view restores the c
   const distantSpan = (await drawerPoint(page, 2)).x - distant.x;
   assert.ok(Math.abs(distantSpan / initialSpan - 12.9 / 38) < .001, 'Zoom scales the space between the two outer drawer knobs');
   assert.ok(await page.locator('#zoom-out').isDisabled());
+  // Compare the backdrop with a patch of wallpaper beside the window.
+  async function paperColours() {
+    const frame = await page.screenshot();
+    const sample = async (left, top) => (await sharp(frame).extract({ left, top, width: 20, height: 20 })
+      .resize(1, 1).removeAlpha().raw().toBuffer());
+    const outside = await sample(125, 178), wall = await sample(495, 188);
+    assert.ok(outside[0] > outside[1] + 12 && outside[0] > outside[2] + 12, 'The backdrop should have a warm blush');
+    assert.ok(outside.every((v, i) => Math.abs(v - wall[i]) < 18), 'The backdrop should match the lit wallpaper');
+    return outside;
+  }
+  const day = await paperColours();
+  await page.locator('#light-toggle').click(); await nextFrame(page);
+  const dusk = await paperColours();
+  assert.ok(dusk[2] < day[2] - 15, 'The blush warms with the walls at dusk');
+  await page.locator('#desk').focus();
   await page.keyboard.press('-'); await nextFrame(page);
   assert.deepEqual(await drawerPoint(page, 0), distant, 'The room view has a lower zoom limit');
   await page.keyboard.press('Home'); await nextFrame(page);
@@ -338,7 +387,7 @@ test('wheel, buttons and keyboard zoom are bounded and Reset view restores the c
 test('drawer motion can reverse, reduced motion settles it, and graphics recovery preserves state', async () => {
   const page = await browser.newPage({ viewport: { width: 1000, height: 800 }, reducedMotion: 'no-preference' });
   await page.addInitScript(() => { Element.prototype.requestFullscreen = undefined; });
-  await page.goto(baseURL); await page.locator('#room.is-ready').waitFor({ timeout: startupTimeout });
+  await visitDesk(page); await page.locator('#room.is-ready').waitFor({ timeout: startupTimeout });
   const drawer = page.locator('.drawer-hotspot').nth(1), start = await drawerPoint(page, 1);
   await page.mouse.click(start.x, start.y);
   await page.waitForFunction(y => document.querySelectorAll('.drawer-hotspot')[1].getBoundingClientRect().top + 22 > y + 8, start.y);
@@ -399,7 +448,7 @@ test('desk renders, atmosphere and close view work, and keyboard controls remain
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
-  await page.goto(baseURL);
+  await visitDesk(page);
   await page.locator('#room.is-ready').waitFor({ timeout: startupTimeout });
   await page.locator('.desk-controls.has-metal-frame').waitFor();
   const dayFrame = await page.locator('#control-frame').evaluate(canvas => canvas.toDataURL());
@@ -422,7 +471,7 @@ test('desk renders, atmosphere and close view work, and keyboard controls remain
 
 test('portrait layout supports touch inspection, keyboard recentering, and both controls', async () => {
   const page = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, reducedMotion: 'reduce' });
-  await page.goto(baseURL);
+  await visitDesk(page);
   await page.locator('#room.is-ready').waitFor({ timeout: startupTimeout });
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);
   await page.screenshot({ path: 'test-results/mobile.png' });
@@ -464,7 +513,7 @@ test('portrait layout supports touch inspection, keyboard recentering, and both 
 test('a texture loading failure keeps the fallback visible and removes inactive controls', async () => {
   const page = await browser.newPage();
   await page.route('**/materials/ivory-color.webp?v=*', route => route.abort());
-  await page.goto(baseURL);
+  await visitDesk(page);
   await page.locator('#room.is-fallback').waitFor();
   assert.equal(await page.locator('#desk-fallback').isVisible(), true);
   assert.equal(await page.locator('#desk-fallback img').evaluate(async image => { await image.decode(); return image.naturalWidth > 0; }), true);
@@ -482,7 +531,7 @@ test('browsers without WebGL show the matching still desk', async () => {
       return /webgl/i.test(type) ? null : getContext.call(this, type, ...args);
     };
   });
-  await page.goto(baseURL);
+  await visitDesk(page);
   await page.locator('#room.is-fallback').waitFor();
   await page.waitForFunction(() => document.querySelector('#book-transcript').textContent.includes('accessible without WebGL'));
   assert.equal(await page.locator('#book-transcript').getAttribute('hidden'), null);
@@ -523,7 +572,7 @@ test('Gazette unfolds on the desk, reads separately, and switches dated issues w
   let requests = 0;
   await page.route('**/gazette/issues/2026-10-28.txt', route => ++requests === 1
     ? route.fulfill({status: 503, body: 'Unavailable'}) : route.fulfill({body: older, contentType: 'text/plain'}));
-  await page.goto(baseURL); await page.locator('#room.is-ready').waitFor({ timeout: startupTimeout }); await nextFrame(page);
+  await visitDesk(page); await page.locator('#room.is-ready').waitFor({ timeout: startupTimeout }); await nextFrame(page);
   await page.screenshot({path: 'test-results/gazette-folded-desktop.png'});
   const box = await page.locator('#gazette-hotspot').boundingBox(); await page.mouse.click(box.x + 22, box.y + 22);
   await page.locator('#room[data-gazette-phase="open"]').waitFor();
@@ -590,7 +639,7 @@ test('Gazette unfolds on the desk, reads separately, and switches dated issues w
 
 test('touch unfolds the loose Gazette, enters reading only with its control, and restores the desk', async () => {
   const page = await browser.newPage({viewport: {width: 390, height: 844}, deviceScaleFactor: 2, hasTouch: true, isMobile: true, reducedMotion: 'reduce'});
-  await page.goto(baseURL); await page.locator('#room.is-ready').waitFor({timeout: startupTimeout}); await nextFrame(page);
+  await visitDesk(page); await page.locator('#room.is-ready').waitFor({timeout: startupTimeout}); await nextFrame(page);
   await page.screenshot({path: 'test-results/gazette-folded-mobile.png'});
   const box = await page.locator('#gazette-hotspot').boundingBox(); await page.touchscreen.tap(box.x + 22, box.y + 22);
   await page.locator('#room[data-gazette-phase="open"]').waitFor();
@@ -619,7 +668,7 @@ test('the Gazette date archive and readable sections work without WebGL', async 
     const original = HTMLCanvasElement.prototype.getContext;
     HTMLCanvasElement.prototype.getContext = function(type, ...args) { return type.startsWith('webgl') ? null : original.call(this, type, ...args); };
   });
-  await page.goto(baseURL); await page.locator('#room.is-fallback').waitFor();
+  await visitDesk(page); await page.locator('#room.is-fallback').waitFor();
   await page.getByRole('button', {name: 'Browse Gazette by date'}).click();
   await page.locator('#gazette-dates button').first().click();
   await page.locator('#gazette-fallback-text h3').first().waitFor();
@@ -865,7 +914,7 @@ test('the Pupitre globe opens one tab and shows the matching app screenshot on c
   page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
   const url = 'https://pupitre-desk.vercel.app/';
   await page.context().route(url, route => route.fulfill({ contentType: 'text/html', body: '<title>Pupitre</title>' }));
-  await page.goto(baseURL); await page.locator('#room.is-ready').waitFor({ timeout: startupTimeout }); await nextFrame(page);
+  await visitDesk(page); await page.locator('#room.is-ready').waitFor({ timeout: startupTimeout }); await nextFrame(page);
   const link = page.getByRole('link', { name: /Pupitre snow globe/ }), info = page.locator('#pupitre-info');
   const globe = await link.boundingBox(), x = globe.x + globe.width / 2, y = globe.y + globe.height / 2;
   assert.ok(x > 900 && Math.abs(globe.width - 97) < 2, 'The globe stays small in the right corner');
@@ -921,7 +970,7 @@ test('the Quote Garden bouquet and porcelain vase open the project by mouse, key
   page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
   const url = 'https://quote-garden-fawn.vercel.app/';
   await page.context().route(url, route => route.fulfill({ contentType: 'text/html', body: '<title>Quote Garden</title>' }));
-  await page.goto(baseURL); await page.locator('#room.is-ready').waitFor({ timeout: startupTimeout }); await nextFrame(page);
+  await visitDesk(page); await page.locator('#room.is-ready').waitFor({ timeout: startupTimeout }); await nextFrame(page);
   const link = page.getByRole('link', { name: /Quote Garden flower vase/ });
   const info = page.getByRole('dialog', { name: 'Quote Garden' });
   async function visit(activate, scene = 'backyard-preview') {
@@ -981,7 +1030,7 @@ test('the quill streams both models without browser downloads and keeps separate
       requests.push(request.postDataJSON());
     }
   });
-  await page.goto(baseURL);
+  await visitDesk(page);
   await page.locator('#room.is-ready').waitFor({ timeout: startupTimeout }); await nextFrame(page);
   const quill = page.locator('#quill-pen'), dialog = page.getByRole('dialog', { name: 'The Poet’s Quill' });
   const write = page.locator('#quill-write'), prompt = page.locator('#quill-prompt');
@@ -1059,7 +1108,7 @@ test('the still Pupitre globe, Quote Garden vase and quill work without WebGL', 
   });
   const url = 'https://pupitre-desk.vercel.app/';
   await page.context().route(url, route => route.fulfill({ body: 'Pupitre' }));
-  await page.goto(baseURL); await page.locator('#room.is-fallback').waitFor();
+  await visitDesk(page); await page.locator('#room.is-fallback').waitFor();
   const link = page.locator('#pupitre-globe');
   assert.ok(Math.abs((await link.boundingBox()).width - 52) < 2, 'The fallback matches the physical globe');
   assert.match(await link.evaluate(a => getComputedStyle(a, '::before').backgroundImage), /pupitre-desk\.webp/);

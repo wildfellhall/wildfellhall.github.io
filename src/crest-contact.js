@@ -5,7 +5,9 @@ import * as THREE from 'three';
 // then retain a CPU copy so the contact shading survives WebGL context loss.
 export function crestContactTexture(renderer, crest) {
   const field = crest.getObjectByName('worked-metal-field');
-  const scene = new THREE.Scene(), camera = new THREE.OrthographicCamera(-2.30, 2.30, .555, -.555, .1, 12);
+  field.geometry.computeBoundingBox();
+  const heightRadius = field.geometry.boundingBox.max.y;
+  const scene = new THREE.Scene(), camera = new THREE.OrthographicCamera(-2.30, 2.30, heightRadius, -heightRadius, .1, 12);
   camera.position.set(0, 0, 6); camera.lookAt(0, 0, 0);
   const receiverMaterial = new THREE.ShadowMaterial({ color: '#000000', opacity: .14, depthWrite: false });
   const receiver = new THREE.Mesh(field.geometry, receiverMaterial); receiver.receiveShadow = true; scene.add(receiver);
@@ -20,7 +22,7 @@ export function crestContactTexture(renderer, crest) {
   Object.assign(light.shadow.camera, { left: -3, right: 3, top: 3, bottom: -3, near: .1, far: 15 });
   light.shadow.bias = -.000015; light.shadow.normalBias = .0004; light.shadow.radius = 2;
   scene.add(light, light.target);
-  const width = 1024, height = 256;
+  const width = 1024, height = Math.round(256 * heightRadius / .555);
   const target = new THREE.WebGLRenderTarget(width, height, { depthBuffer: false });
   const state = { target: renderer.getRenderTarget(), clear: renderer.getClearColor(new THREE.Color()),
     alpha: renderer.getClearAlpha(), autoClear: renderer.autoClear, toneMapping: renderer.toneMapping,

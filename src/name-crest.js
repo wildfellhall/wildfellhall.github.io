@@ -148,15 +148,26 @@ function reliefSurface(rows, columns, surface, thickness) {
   return geometry;
 }
 
-function leafGeometry(length, width) {
-  return reliefSurface(28, 14, (t, s) => {
+function leafGeometry(length, width, carved) {
+  return reliefSurface(carved ? 104 : 28, carved ? 28 : 14, (t, s) => {
     const envelope = Math.pow(Math.sin(Math.PI * t), .75);
     const lobes = 1 + .09 * Math.sin(t * Math.PI * 12);
     const shoulder = Math.pow(1 - s * s, 1.2);
     let veins = 0;
-    for (const fork of [.22, .40, .58, .74]) veins += Math.exp(-Math.pow((t - fork - Math.abs(s) * .17) / .025, 2));
-    const z = .032 * envelope * shoulder + .008 * Math.pow(t, 3)
-      - .004 * veins * Math.sin(Math.PI * Math.abs(s)) * envelope * shoulder;
+    for (const fork of [.22, .40, .58, .74]) {
+      const branch = t - fork - Math.abs(s) * .17;
+      veins += Math.exp(-Math.pow(branch / .025, 2));
+      // A pair of lighter, tapering graver strokes fans out along each vein.
+      if (carved) {
+        const spread = .027 + Math.abs(s) * .037;
+        veins += (1 - s * s) * (.52 * Math.exp(-Math.pow((branch - spread) / .011, 2))
+          + .32 * Math.exp(-Math.pow((branch - spread * 1.7) / .009, 2)));
+      }
+    }
+    // A central gouge and shallower branching cuts catch light in close-up.
+    const midrib = carved ? .015 * Math.max(0, 1 - Math.abs(s) * 5) : 0;
+    const z = (.032 - midrib) * envelope * shoulder + .008 * Math.pow(t, 3)
+      - (carved ? .010 : .004) * veins * Math.sin(Math.PI * Math.abs(s)) * envelope * shoulder;
     return [t * length, s * width * envelope * lobes, z];
   }, .009);
 }
@@ -207,28 +218,8 @@ function inscriptionFlourishes() {
   return geometry;
 }
 
-export function createNameCrestMetalwork(brass) {
-  const group = new THREE.Group(); group.name = 'oval-floral-name-crest';
-  // Cast bronze with a worked ground and burnished relief, all lit by the room.
-  const texture = workedMetal(), cast = brass.clone();
-  cast.roughnessMap = cast.bumpMap = texture; cast.roughness = .55; cast.bumpScale = .00055;
-  const [map, roughnessMap, normalMap] = brushedBronze();
-  const satin = new THREE.MeshPhysicalMaterial({ map, roughnessMap, normalMap,
-    metalness: .94, roughness: .47, anisotropy: .12, anisotropyRotation: 0,
-    normalScale: new THREE.Vector2(.28, .28) });
-  const burnished = cast.clone(); burnished.roughness = .40;
-  function mesh(geometry, material, name) {
-    const object = new THREE.Mesh(geometry, material); object.name = name;
-    object.castShadow = object.receiveShadow = true; group.add(object); return object;
-  }
-  const oval = new THREE.Shape(); oval.absellipse(0, 0, 2.40, .66, 0, Math.PI * 2, false);
-  mesh(new THREE.ExtrudeGeometry(oval, { depth: .024, bevelEnabled: true, bevelSize: .012,
-    bevelThickness: .010, bevelSegments: 5, curveSegments: 120 }), cast, 'solid-oval-plaque');
-  mesh(crownedField(), satin, 'worked-metal-field');
-  mesh(ovalMolding(2.35, .61), burnished, 'continuous-oval-molding');
-  const chased = brass.clone(); chased.color.set('#c7a365'); chased.roughness = .38;
-  mesh(inscriptionFlourishes(), chased, 'fine-scrolls-around-the-inscription');
-
+// Both plaque shapes use the same closed, veined leaves and cupped rose petals.
+export function crestRelief({ carved = false } = {}) {
   const foliage = [], flowers = [];
   function add(geometry, x = 0, y = 0, z = .064, angle = 0, batch = foliage) {
     geometry.rotateZ(angle); geometry.translate(x, y, z);
@@ -238,20 +229,28 @@ export function createNameCrestMetalwork(brass) {
     batch.push(geometry);
   }
   function leaf(x, y, angle, length, width, sx, sy) {
-    add(leafGeometry(length, width), sx * x, sy * y, .073,
+    add(leafGeometry(length, width, carved), sx * x, sy * y, .073,
       Math.atan2(sy * Math.sin(angle), sx * Math.cos(angle)));
   }
   function scroll(points, sx, sy, radius = .019) {
     const curve = new THREE.CatmullRomCurve3(points.map(([x, y, z = .079]) => new THREE.Vector3(x * sx, y * sy, z)));
-    const geometry = new THREE.TubeGeometry(curve, 72, radius, 10, false), p = geometry.attributes.position;
+    const fluted = carved && radius > .01;
+    const sides = fluted ? 32 : 10;
+    // Keep tight turns smooth on the large welcome engraving.
+    const segments = carved ? Math.max(72, Math.ceil(curve.getLength() * 116)) : 72;
+    const geometry = new THREE.TubeGeometry(curve, segments, radius, sides, false), p = geometry.attributes.position;
     // Tuck the tapered endpoints into the casting, avoiding blunt wire ends.
-    for (let row = 0; row <= 72; row++) {
-      const t = row / 72, center = curve.getPointAt(t);
+    for (let row = 0; row <= segments; row++) {
+      const t = row / segments, center = curve.getPointAt(t);
       const taper = .18 + .82 * THREE.MathUtils.smoothstep(t, 0, .07) * THREE.MathUtils.smoothstep(1 - t, 0, .08);
-      for (let col = 0; col <= 10; col++) {
-        const i = row * 11 + col;
-        p.setXYZ(i, center.x + (p.getX(i) - center.x) * taper, center.y + (p.getY(i) - center.y) * taper,
-          center.z + (p.getZ(i) - center.z) * taper - radius * (1 - taper));
+      for (let col = 0; col <= sides; col++) {
+        const i = row * (sides + 1) + col;
+        const x = p.getX(i) - center.x, y = p.getY(i) - center.y, z = p.getZ(i) - center.z;
+        // Split the broadest scrolls into two ridges with a tapered gouge.
+        const groove = fluted && z > 0 ? .58 * Math.max(0, radius - 2 * Math.hypot(x, y)) : 0;
+        const width = fluted ? 1.18 * taper : taper;
+        p.setXYZ(i, center.x + x * width, center.y + y * width,
+          center.z + (z - groove) * taper - radius * (1 - taper));
       }
     }
     geometry.computeVertexNormals(); add(geometry, 0, 0, 0);
@@ -274,6 +273,38 @@ export function createNameCrestMetalwork(brass) {
     const bud = new THREE.SphereGeometry(1, 20, 12); bud.scale(radius * .12, radius * .15, .026);
     add(bud, x, y, .166, .3, flowers);
   }
+
+  function finish() {
+    const stems = mergeGeometries(foliage), petals = mergeGeometries(flowers);
+    [...foliage, ...flowers].forEach(geometry => geometry.dispose());
+    return { stems, petals };
+  }
+  return { leaf, scroll, rose, finish };
+}
+
+export function createNameCrestMetalwork(brass) {
+  const group = new THREE.Group(); group.name = 'oval-floral-name-crest';
+  // Cast bronze with a worked ground and burnished relief, all lit by the room.
+  const texture = workedMetal(), cast = brass.clone();
+  cast.roughnessMap = cast.bumpMap = texture; cast.roughness = .55; cast.bumpScale = .00055;
+  const [map, roughnessMap, normalMap] = brushedBronze();
+  const satin = new THREE.MeshPhysicalMaterial({ map, roughnessMap, normalMap,
+    metalness: .94, roughness: .47, anisotropy: .12, anisotropyRotation: 0,
+    normalScale: new THREE.Vector2(.28, .28) });
+  const burnished = cast.clone(); burnished.roughness = .40;
+  function mesh(geometry, material, name) {
+    const object = new THREE.Mesh(geometry, material); object.name = name;
+    object.castShadow = object.receiveShadow = true; group.add(object); return object;
+  }
+  const oval = new THREE.Shape(); oval.absellipse(0, 0, 2.40, .66, 0, Math.PI * 2, false);
+  mesh(new THREE.ExtrudeGeometry(oval, { depth: .024, bevelEnabled: true, bevelSize: .012,
+    bevelThickness: .010, bevelSegments: 5, curveSegments: 120 }), cast, 'solid-oval-plaque');
+  mesh(crownedField(), satin, 'worked-metal-field');
+  mesh(ovalMolding(2.35, .61), burnished, 'continuous-oval-molding');
+  const chased = brass.clone(); chased.color.set('#c7a365'); chased.roughness = .38;
+  mesh(inscriptionFlourishes(), chased, 'fine-scrolls-around-the-inscription');
+
+  const { leaf, scroll, rose, finish } = crestRelief();
   for (const sx of [-1, 1]) for (const sy of [-1, 1]) {
     scroll([[.13, .65], [.42, .81], [.79, .82], [1.01, .67], [.88, .55], [.70, .60], [.74, .69], [.83, .66]], sx, sy);
     scroll([[.32, .64], [.92, .64], [1.48, .55], [1.92, .33], [2.12, .10]], sx, sy, .016);
@@ -287,9 +318,9 @@ export function createNameCrestMetalwork(brass) {
   }
   rose(0, .70, .185); rose(0, -.68, .137);
   for (const sx of [-1, 1]) rose(sx * 2.17, 0, .205);
-  mesh(mergeGeometries(foliage), cast, 'rose-leaves-and-scrolled-stems');
-  mesh(mergeGeometries(flowers), cast, 'layered-cast-rose-petals');
-  [...foliage, ...flowers].forEach(geometry => geometry.dispose());
+  const { stems, petals } = finish();
+  mesh(stems, cast, 'rose-leaves-and-scrolled-stems');
+  mesh(petals, cast, 'layered-cast-rose-petals');
 
   const beads = new THREE.InstancedMesh(new THREE.SphereGeometry(.012, 10, 8), burnished, 192);
   beads.name = 'oval-pearl-fillet'; beads.castShadow = beads.receiveShadow = true;

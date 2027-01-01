@@ -54,6 +54,7 @@ try {
     // The projects have separate links on the fallback, so keep the tabletop
     // beneath it bare. Place the marker before the deferred entry module runs.
     await page.addInitScript(() => {
+      sessionStorage.setItem('wildfellhall:welcomed', '1');
       document.addEventListener('readystatechange', () => {
         if (document.readyState === 'interactive') document.querySelector('#room').dataset.captureBackground = '';
       });
@@ -73,6 +74,7 @@ try {
     if (name === 'desk-still' || name === 'desk-still-portrait') {
       await page.close();
       const full = await browser.newPage(options);
+      await full.addInitScript(() => sessionStorage.setItem('wildfellhall:welcomed', '1'));
       await full.goto(url);
       await full.locator('#room.is-ready').waitFor({ timeout: 90000 });
       await full.addStyleTag({ content: '.desk-controls, .room-vignette { visibility: hidden !important; }' });

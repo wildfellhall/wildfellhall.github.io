@@ -10,6 +10,12 @@
     <link rel="stylesheet" href="/src/style.css" />
   </head>
   <body>
+    <dialog id="study-welcome" aria-labelledby="welcome-greeting">
+      <button type="button" aria-label="Enter the study">
+        <img id="welcome-greeting" src="./materials/welcome-crest.webp" width="1920" height="1280"
+             fetchpriority="high" alt="Welcome to My Study" />
+      </button>
+    </dialog>
     <main id="room" aria-label="An antique white wooden writing desk">
       <div id="desk-fallback" aria-hidden="true">
         <picture>
@@ -208,6 +214,7 @@ O gentle night,</textarea>
       <p id="render-status" class="sr-only" role="status" aria-live="polite">Preparing the writing room.</p>
       <noscript><p class="sr-only">A still version of the writing desk and leather-bound book. Enable JavaScript for lighting, zoom, opening drawers, and turning the book's pages. <a href="./book.txt">Read the book text</a>. <a href="./gazette/issues/2026-10-29.txt">Read the first Gazette issue</a>.</p></noscript>
     </main>
+    <script type="module" src="/src/welcome.js"></script>
     <script type="module" src="/src/main.js"></script>
   </body>
 </html>

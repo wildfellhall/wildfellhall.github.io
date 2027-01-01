@@ -57,7 +57,9 @@ async function init() {
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.05;
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color('#d0c6bd');
+  // Match the wallpaper beside the window after filmic tone mapping.
+  const dayPaper = new THREE.Color('#e9b6b1'), duskPaper = new THREE.Color('#cca192');
+  scene.background = dayPaper.clone();
   scene.fog = new THREE.FogExp2('#b9afa0', .009);
   const camera = createDeskCamera();
   let environment = createEnvironment(renderer, scene);
@@ -148,6 +150,7 @@ async function init() {
     const factor = motionQuery.matches ? 1 : 1 - Math.exp(-delta * 6);
     const desiredLight = evening ? 1 : 0, desiredDetail = close ? 1 : 0;
     currentLight = THREE.MathUtils.lerp(currentLight, desiredLight, factor);
+    scene.background.lerpColors(dayPaper, duskPaper, currentLight);
     currentDetail = THREE.MathUtils.lerp(currentDetail, desiredDetail, factor);
     for (const light of windowLights) {
       light.color.copy(afternoon).lerp(dusk, currentLight);

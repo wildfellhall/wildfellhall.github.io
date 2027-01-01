@@ -1,0 +1,50 @@
+WILDFELL HALL — WELCOME PLAQUE
+
+Lettering
+
+Mea Culpa, Regular, from the locally installed Fontsource package
+https://github.com/googlefonts/mea-culpa
+
+Both lines use the same connected script. Extra space between words
+keeps the looping capitals clear of adjacent strokes. The long descenders
+fit between the engraved flourishes. The font licence is in
+ornaments/mea-culpa-OFL.txt. The oval desk crest keeps Imperial Script.
+
+Victorian metalwork
+
+Charles Rawlings and William Summers, gold presentation snuff box, London,
+1843. Christie's, lot 45.
+https://www.christies.com/en/lot/lot-4697522
+
+The photograph shows raised roses and scrolls framing a much finer engraved
+surface. This contrast guided the height of the relief and the shallow curls
+cut into the plate below the leaves.
+
+Earlier craft references
+
+John London of Bristol, clock dial, about 1675. The Antiquarian Horological
+Society and the Museum of the History of Science, Oxford, Time & Place,
+English Country Clocks 1600–1840, slides 36–37.
+https://www.mhs.ox.ac.uk/exhibits/time-place-clocks/wp-content/uploads/timeandplacelecture.pdf#page=37
+
+The detail on slide 37 shows the maker's flowing signature and short groups
+of tapered cuts shading the foliage. These informed the fine cuts beside
+the larger leaf veins on the plaque.
+
+Parisian gold snuffbox, 1754–55. The Metropolitan Museum of Art.
+https://www.metmuseum.org/art/collection/search/200383
+
+The distinct colours of the flowers and leaves and the fine highlights on
+their edges informed the warmer rose petals and the burnished tips of the
+leaves. The welcome plaque keeps its centre clear for the inscription.
+
+Hand engraving
+
+Angus McFadyen, demonstration plate, Clockmakers' Museum no. 1392.
+https://collection.sciencemuseumgroup.org.uk/objects/co8614607/brass-plate-demonstrating-the-technique-of-hand-engraving
+
+The museum describes how the graver removes brass. The plaque simulates
+this with V-shaped grooves that deepen as a letter stroke widens.
+
+The design is original. The website uses a local render of the model and
+does not load the reference photographs.
