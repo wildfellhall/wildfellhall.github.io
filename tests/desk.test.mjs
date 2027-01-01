@@ -980,7 +980,7 @@ test('the Quote Garden bouquet and porcelain vase open the project by mouse, key
     assert.ok(await tab.evaluate(() => window.opener === null));
     await tab.close(); await page.bringToFront();
     await checkProjectPreview(info, scene);
-    assert.match(await info.innerText(), /literary quotation/);
+    assert.match(await info.innerText(), /Plant a quote or line/);
     assert.equal(await info.locator('a').getAttribute('href'), url);
     assert.equal(await page.locator('#pupitre-info').isVisible(), false);
   }
@@ -1032,7 +1032,7 @@ test('the quill streams both models without browser downloads and keeps separate
   });
   await visitDesk(page);
   await page.locator('#room.is-ready').waitFor({ timeout: startupTimeout }); await nextFrame(page);
-  const quill = page.locator('#quill-pen'), dialog = page.getByRole('dialog', { name: 'The Poet’s Quill' });
+  const quill = page.locator('#quill-pen'), dialog = page.getByRole('dialog', { name: 'Small Models' });
   const write = page.locator('#quill-write'), prompt = page.locator('#quill-prompt');
   const result = page.locator('#quill-continuation'), source = page.locator('#quill-source');
   async function writeVerse() {

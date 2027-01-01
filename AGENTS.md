@@ -2,6 +2,7 @@
 
 - Do not use the Sites or image generation skills or services at any point in this project. This is an explicit user instruction.
 - Build and maintain the website directly in this repository. Keep it compatible with static GitHub Pages hosting.
+- Use simple, accurate names and describe what each project does in plain language. Avoid catchphrases and invented names.
 - The current scope is the antique white wooden writing desk, its atmosphere, a small maroon leather-bound copy of The Tenant of Wildfell Hall near the corner, and the Wildfell Gazette. Keep the book's aged, turnable pages, romantic printed borders, editable text in public/book.txt, and full-screen reading view. The Gazette is a bundle of separately shaded, loosely folded leaves with untied twine beside it; one click unfolds it on the desk, a separate control opens reading view, and a simple date list browses issues. Use real dates starting 29 October 2026. Keep its three articles, Thought a Day, Words of the Week and Miscellany empty until supplied. Dated issue files and the reusable template live in public/gazette/; the archive index is generated at build time. Other books, navigation, and unrelated content are future work.
 - Use procedural materials and actual geometry for the desk. Preserve the quiet Victorian/Romantic-inspired character and the clear writing surface.
 - Respect reduced-motion preferences, touch input, and the non-WebGL fallback.

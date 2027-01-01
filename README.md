@@ -2,7 +2,7 @@
 
 [Website](https://wildfellhall.github.io/)
 
-## The Poet’s Quill
+## Small Models
 
 The GitHub Pages site sends the selected model and writing fields to
 `https://wildfellhall-quill.vercel.app/api/write` when the visitor presses
