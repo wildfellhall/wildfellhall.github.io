@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="540" height="540" viewBox="0 0 540 540">
+  <filter id="fibre" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
+    <!-- Report's warm sizing and grain, with low, raking light on the paper tooth. -->
+    <feTurbulence type="fractalNoise" baseFrequency=".012 .017" numOctaves="5" stitchTiles="stitch" seed="23"/>
+    <feColorMatrix values="0 0 0 0 .53
+                           0 0 0 0 .34
+                           0 0 0 0 .12
+                           .17 0 0 0 -.066" result="mottle"/>
+    <feTurbulence type="fractalNoise" baseFrequency=".47 .62" numOctaves="3" stitchTiles="stitch" seed="9"/>
+    <feColorMatrix values="0 0 0 0 .39
+                           0 0 0 0 .26
+                           0 0 0 0 .11
+                           .075 0 0 0 -.029"/>
+    <feComposite in2="mottle" operator="over" result="paper"/>
+    <feTurbulence type="fractalNoise" baseFrequency=".24 .17" numOctaves="3" stitchTiles="stitch" seed="14"/>
+    <feDiffuseLighting surfaceScale="2.5">
+      <feDistantLight azimuth="225" elevation="42"/>
+    </feDiffuseLighting>
+    <feColorMatrix values="0 0 0 0 .34
+                           0 0 0 0 .26
+                           0 0 0 0 .22
+                           -.085 0 0 0 .057"/>
+    <feComposite in2="paper" operator="over"/>
+  </filter>
+  <path filter="url(#fibre)" d="M0 0h540v540H0z"/>
+</svg>

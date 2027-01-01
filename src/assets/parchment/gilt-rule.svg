@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="192" height="192" viewBox="0 0 192 192">
+  <!-- The centre 48 units of each rule stretch, leaving the four sprays at print size. -->
+  <defs>
+    <linearGradient id="gold" x2=".28" y2="1">
+      <stop stop-color="#9f7a44"/><stop offset=".3" stop-color="#d6b779"/>
+      <stop offset=".45" stop-color="#f2d8a0"/><stop offset=".58" stop-color="#af8954"/>
+      <stop offset="1" stop-color="#cfab6e"/>
+    </linearGradient>
+    <g id="vine" stroke="#977445" stroke-linecap="round">
+      <path d="M10 10C32 8 32 25 49 13C54 9 59 10 64 10M19 11C31 12 34 29 25 29C18 29 21 20 25 24"
+            fill="none" stroke-width="1"/>
+      <path d="M14 10Q22 7 29 15Q20 15 14 10ZM30 15Q34 10 41 13Q35 17 30 15ZM38 17Q44 22 51 17Q45 16 38 17ZM49 13Q54 16 60 12Q54 11 49 13Z"
+            fill="url(#gold)" stroke-width=".48"/>
+      <circle cx="65" cy="10" r="1.8" fill="url(#gold)" stroke-width=".5"/>
+    </g>
+    <g id="corner">
+      <use href="#vine"/><use href="#vine" transform="matrix(0 1 1 0 0 0)"/>
+      <path d="M9 9Q25 11 33 33Q11 25 9 9ZM15 15L29 29" fill="url(#gold)" stroke="#967443" stroke-width=".8"/>
+      <circle cx="10" cy="10" r="3.2" stroke="#9d7741" stroke-width=".7" fill="#efd299"/>
+      <circle cx="10" cy="10" r="1.7" fill="#985660"/>
+    </g>
+  </defs>
+  <g fill="none">
+    <rect x="1" y="1" width="190" height="190" stroke="#937347" stroke-width="2"/>
+    <rect x="3" y="3" width="186" height="186" stroke="#d7b778" stroke-width="2"/>
+    <rect x="5" y="5" width="182" height="182" stroke="#a88856"/>
+    <rect x="10" y="10" width="172" height="172" stroke="#b69963"/>
+  </g>
+  <use href="#corner"/>
+  <use href="#corner" transform="translate(192 0) scale(-1 1)"/>
+  <use href="#corner" transform="translate(0 192) scale(1 -1)"/>
+  <use href="#corner" transform="translate(192 192) scale(-1)"/>
+</svg>

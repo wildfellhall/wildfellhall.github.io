@@ -830,6 +830,22 @@ test('turning printed leaves retain the ink-compressed paper surface on both fac
   assert.deepEqual(proof, {printed: true, blank: true}); await page.close();
 });
 
+async function checkProjectPaper(dialog) {
+  const paper = await dialog.evaluate(async element => {
+    const heading = element.querySelector('h2');
+    const content = element.querySelector('.project-insert, .quill-paper');
+    await document.fonts.ready;
+    return {
+      title: getComputedStyle(heading).fontFamily,
+      script: document.fonts.check('40px "Imperial Script"'),
+      serif: document.fonts.check('19px "Archive Pica"'),
+      fits: [element, content].every(node => node.scrollWidth <= node.clientWidth),
+    };
+  });
+  assert.match(paper.title, /^"Imperial Script"/);
+  assert.ok(paper.script && paper.serif && paper.fits, JSON.stringify(paper));
+}
+
 async function checkProjectPreview(info, scene) {
   const picture = info.getByRole('img');
   await picture.waitFor();
@@ -839,6 +855,7 @@ async function checkProjectPreview(info, scene) {
   });
   assert.ok(new URL(src).pathname.includes(scene));
   assert.equal(await info.locator('canvas').count(), 0);
+  await checkProjectPaper(info);
 }
 
 test('the Pupitre globe opens one tab and shows the matching app screenshot on click, Enter or tap', async () => {
@@ -866,7 +883,6 @@ test('the Pupitre globe opens one tab and shows the matching app screenshot on c
     await checkProjectPreview(info, scene);
     assert.match(await info.innerText(), /six design collections/);
     assert.equal(await info.locator('a').getAttribute('href'), url);
-    assert.ok(await info.evaluate(d => d.scrollWidth <= d.clientWidth && document.fonts.check('19px "Archive Pica"')));
   }
   await nextFrame(page);
   const rotated = await link.boundingBox();
@@ -918,7 +934,6 @@ test('the Quote Garden bouquet and porcelain vase open the project by mouse, key
     assert.match(await info.innerText(), /literary quotation/);
     assert.equal(await info.locator('a').getAttribute('href'), url);
     assert.equal(await page.locator('#pupitre-info').isVisible(), false);
-    assert.ok(await info.evaluate(d => d.scrollWidth <= d.clientWidth && document.fonts.check('19px "Archive Pica"')));
   }
   const box = await link.boundingBox(), x = box.x + box.width / 2, y = box.y + box.height / 2;
   assert.ok(box.x > 0 && box.x + box.width < 320 && box.y > 270);
@@ -984,6 +999,7 @@ test('the quill streams both models without browser downloads and keeps separate
   assert.equal(await dialog.isVisible(), false, 'Dragging the quill should orbit the camera');
   await page.locator('#view-reset').click(); await nextFrame(page);
   await page.mouse.click(x, y); await dialog.waitFor();
+  await checkProjectPaper(dialog);
   assert.deepEqual(downloads, []);
   assert.deepEqual(requests, []);
   assert.equal(await source.getAttribute('href'), 'https://huggingface.co/wildfellhall/shakespeare-plays-poems-and-sonnets-5m');
@@ -1025,7 +1041,7 @@ test('the quill streams both models without browser downloads and keeps separate
   const phone = await quill.boundingBox();
   await page.touchscreen.tap(phone.x + phone.width / 2, phone.y + phone.height / 2);
   await dialog.waitFor();
-  assert.ok(await dialog.locator('.quill-paper').evaluate(el => el.scrollWidth <= el.clientWidth));
+  await checkProjectPaper(dialog);
   await dialog.locator('.project-close').tap();
   await page.touchscreen.tap(258, 183);
   await dialog.waitFor();
